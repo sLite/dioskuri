@@ -1,0 +1,108 @@
+# Dioskuri configuration. Restart both services after changes:
+#   systemctl restart dioskuri-agent.service dioskuri-web.service
+# Changes made while a backup runs take effect after the restart, which
+# cancels that run.
+
+[web]
+# Plain HTTP without login. Limit access with firewalld.
+listen = ":8460"
+base_url = "http://server.local.slite.org:8460"
+# Accepted Host headers (protects against DNS rebinding). Empty allows any.
+allowed_hosts = ["server.local.slite.org:8460", "192.168.1.12:8460"]
+
+[mail]
+to = "root"
+from = "dioskuri@server.local.slite.org"
+
+[schedule]
+interval_days = 30
+repeat_days = 3
+
+[retention]
+# Per snapshot group (host and paths).
+keep_monthly = 12
+keep_yearly = 5
+
+[check]
+read_data_subset = "5%"
+
+[ssh]
+# One identity for all remote hosts; known_hosts must list every host.
+key = "/etc/dioskuri/creds/id_ed25519"
+known_hosts = "/etc/dioskuri/creds/known_hosts"
+
+# Hosts: remote machines reached over SSH. Their commands run exactly as
+# written; Dioskuri only appends arguments and never adds sudo by itself.
+# Without sftp_server, files are read as the SSH user through the normal SFTP
+# subsystem. virsh and rm are used by libvirt_vm modules (defaults
+# /usr/bin/virsh and /usr/bin/rm, run as the SSH user). Commands must start
+# with an absolute path and contain no commas, quotes, or shell characters.
+#[[host]]
+#name = "laptop"
+#ssh = "dioskuri@laptop.local"
+#ssh_port = 22
+#ssh_key = "/etc/dioskuri/creds/id_ed25519"   # overrides [ssh] key
+#sftp_server = "/usr/bin/sudo -n /usr/libexec/ssh/sftp-server -R"
+#virsh = "/usr/bin/sudo -n /usr/bin/virsh"
+#rm = "/usr/bin/sudo -n /usr/bin/rm"
+
+#[[host]]
+#name = "homeassistant"
+#ssh = "root@homeassistant.local.slite.org"
+
+# Modules without host run on the server itself, as root.
+
+# Files from the server itself.
+#[[files]]
+#name = "server"
+#paths = ["/etc", "/root", "/usr/local", "/home"]
+#excludes = ["/root/.cache"]
+
+# Files from a host over sshfs.
+#[[files]]
+#name = "laptop"
+#host = "laptop"
+#paths = ["/home/daniel"]
+#excludes = ["/home/daniel/.cache", "*.tmp"]
+# SSH compression; default false for files (true for remote libvirt_vm).
+#compression = false
+
+# Files from a Windows share. creds holds "username=", "password=" and
+# optionally "domain=" lines, mode 0600.
+#[[files]]
+#name = "gaming-pc"
+#smb = "//gaming-pc.local/Users"
+#creds = "/etc/dioskuri/creds/gaming-pc"
+#paths = ["daniel/Documents", "daniel/Pictures"]
+#wake_mac = "aa:bb:cc:dd:ee:ff"
+
+# Home Assistant OS through the SSH add-on (user root, no sudo).
+#[[homeassistant]]
+#name = "homeassistant"
+#host = "homeassistant"
+
+# UniFi Network app backup through the console's HTTPS API. creds holds
+# "username=" and "password=" lines, mode 0600. public_key_sha256 pins the console's self-signed
+# certificate key (sha256 of the DER public key, colons optional).
+#[[unifi]]
+#name = "unifi"
+#url = "https://unifi.local.slite.org"
+#creds = "/etc/dioskuri/creds/unifi"
+#public_key_sha256 = "90a0b26de3dd5e902caa5b6755d2a87c4de6b5dd2a88e8a361b9583af174f5c5"
+#site = "default"
+
+# A libvirt VM on the server.
+#[[libvirt_vm]]
+#name = "coolify"
+#domain = "coolify"
+# What to do if the guest agent cannot freeze the filesystems:
+# "none" (fail), "shutdown", or "crash-consistent".
+#fallback = "none"
+
+# A libvirt VM on a host.
+#[[libvirt_vm]]
+#name = "win11"
+#domain = "win11"
+#host = "laptop"
+#fallback = "shutdown"
+#shutdown_timeout = "5m"

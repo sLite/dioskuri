@@ -1,0 +1,119 @@
+{{define "content"}}
+{{$st := .Status}}
+{{template "flashes" .Flash}}
+{{with .Error}}<p class="flash err" role="alert">Agent: {{.}}</p>{{end}}
+
+<section class="panel">
+  <dl class="statusline">
+    <div><dt>Agent</dt><dd class="status s-{{if eq $st.State "running"}}running{{else}}ok{{end}}">{{$st.State}}</dd></div>
+    {{if $st.Due.Disk}}
+    <div><dt>Next backup</dt><dd>{{$st.Due.Disk}}, {{if $st.Due.Overdue}}<span class="status s-warning">due now</span>{{else}}due {{date $st.Due.At}}{{end}}</dd></div>
+    <div><dt>Last successful backup</dt><dd>{{since $st.Due.LastSuccess}}</dd></div>
+    {{else}}
+    <div><dt>Disks</dt><dd>none enrolled; run <code>dioskuri enroll</code> on the server</dd></div>
+    {{end}}
+  </dl>
+</section>
+
+<section class="panel">
+  <h2>Disks</h2>
+  <table>
+    <thead><tr><th>Disk</th><th>Status</th><th>Last backup</th><th>Last seen</th><th>Usage</th></tr></thead>
+    <tbody>
+    {{range $st.Disks}}
+    <tr{{if eq .Name $st.Due.Disk}} class="is-next"{{end}}>
+      <td><a href="/disks/{{.Name}}">{{.Name}}</a>{{if eq .Name $st.Due.Disk}} <span class="tag next">next</span>{{end}}</td>
+      <td>
+        {{if eq .Name $st.MountedDisk}}<span class="tag mounted">mounted</span>
+        {{else if .Present}}connected{{else}}<span class="muted">not connected</span>{{end}}
+        {{with .Model}}<div class="muted mono">{{.}}</div>{{end}}
+      </td>
+      <td>{{since .LastSuccessAt}}</td>
+      <td class="mono">{{date .LastSeenAt}}</td>
+      <td>
+        {{if .SizeBytes}}
+        <span class="mono">{{bytes (used .)}} used, {{bytes .FreeBytes}} free</span>
+        <svg class="meter" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{pct .}}% used">
+          <rect class="meter-track" x="0" y="0" width="100" height="6"/>
+          <rect class="meter-fill" x="0" y="0" width="{{pct .}}" height="6"/>
+        </svg>
+        {{else}}<span class="muted">–</span>{{end}}
+      </td>
+    </tr>
+    {{else}}
+    <tr><td colspan="5" class="empty">No disks enrolled.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+{{if eq $st.State "idle"}}
+  <h2>Unlock disk</h2>
+  {{if .Present}}
+  <form method="post" action="/mount" class="inline">
+    <label class="field">Disk
+      <select name="disk">{{range .Present}}<option value="{{.Name}}">{{.Name}}{{if eq .Name $st.Due.Disk}} (next){{end}}</option>{{end}}</select>
+    </label>
+    <label class="field grow">Repository password
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" class="primary">Unlock and mount</button>
+  </form>
+  {{else}}
+  <p class="muted">No enrolled disk is connected.</p>
+  {{end}}
+{{else if eq $st.State "busy"}}
+  <meta http-equiv="refresh" content="3">
+  <h2>Working</h2>
+  <p class="muted">Mounting or unmounting the disk.</p>
+{{else if eq $st.State "mounted"}}
+  <h2>Start backup on {{$st.MountedDisk}}</h2>
+  {{if and $st.Due.Disk (ne $st.MountedDisk $st.Due.Disk)}}<p class="flash warn">{{$st.Due.Disk}} is the disk due for rotation.</p>{{end}}
+  <form method="post" action="/run">
+    <table class="modules">
+      <thead><tr><th></th><th>Module</th><th>Type</th><th>Source</th></tr></thead>
+      <tbody>
+      {{range $st.Modules}}
+      <tr>
+        <td><input type="checkbox" name="module" value="{{.Name}}" id="m-{{.Name}}" checked></td>
+        <td><label for="m-{{.Name}}">{{.Name}}</label></td>
+        <td class="muted">{{.Type}}</td>
+        <td class="muted wrap">{{.Summary}}</td>
+      </tr>
+      {{else}}
+      <tr><td colspan="4" class="empty">No modules configured in <code>/etc/dioskuri/config.toml</code>.</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+    <div class="actions">
+      <button type="submit" class="primary">Start backup</button>
+      <button type="submit" form="eject-form">Unmount without backup</button>
+    </div>
+  </form>
+  <form method="post" action="/eject" id="eject-form"></form>
+{{else if eq $st.State "running"}}
+  {{with $st.Run}}
+  <div class="panel-head">
+    <h2>Run #{{.ID}} on {{.Disk}}</h2>
+    <span class="muted">started {{date .StartedAt}}</span>
+  </div>
+  <ol class="timeline" id="steps" aria-label="Run steps">
+    {{range .Steps}}<li class="st-{{.State}}" data-step="{{.Name}}">{{.Name}}</li>{{end}}
+  </ol>
+  {{end}}
+  <div class="progress-meter" aria-hidden="true"><span id="progress-bar"></span></div>
+  <p id="progress" class="progress mono" aria-live="polite"></p>
+  <pre id="log" class="log" data-live="1"></pre>
+  <form method="post" action="/cancel" data-confirm="Cancel the running backup?" class="actions"><button type="submit" class="danger">Cancel run</button></form>
+{{end}}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Recent runs</h2>
+    <a href="/runs">All runs</a>
+  </div>
+  {{template "runtable" .Runs}}
+</section>
+{{end}}

@@ -1,0 +1,36 @@
+[Unit]
+Description=Dioskuri backup web UI
+Documentation=file:///usr/share/doc/packages/dioskuri/README.md
+After=network-online.target dioskuri-agent.service
+Wants=network-online.target dioskuri-agent.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/dioskuri web
+User=dioskuri
+Group=dioskuri
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

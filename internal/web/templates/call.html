@@ -1,0 +1,40 @@
+{{define "content"}}
+{{with .Call}}
+<p class="crumbs">{{if .RunID}}<a href="/runs/{{.RunID}}">Run #{{.RunID}}</a>{{else}}Outside a run{{end}} / restic call #{{.ID}}</p>
+<h1>restic {{$.Subcommand}}{{if .ExitCode}}: <span class="status s-failed">exit {{.ExitCode}}</span>{{end}}</h1>
+
+<section class="panel">
+  <dl class="facts">
+    <div><dt>Started</dt><dd class="mono">{{date .StartedAt}}</dd></div>
+    <div><dt>Duration</dt><dd class="mono">{{ms .Duration}}</dd></div>
+    <div><dt>Exit code</dt><dd class="mono">{{.ExitCode}}</dd></div>
+    <div><dt>Disk</dt><dd>{{.Disk}}</dd></div>
+    <div><dt>Step</dt><dd>{{with .Module}}{{.}}{{else}}<span class="muted">–</span>{{end}}</dd></div>
+  </dl>
+  <p class="note muted">Command</p>
+  <pre class="log cmdline">{{.Command}}</pre>
+</section>
+{{end}}
+
+{{with .Summary}}
+<section class="panel">
+  <div class="panel-head"><h2>Summary</h2><a href="/calls/{{$.Call.ID}}/summary">raw</a></div>
+  {{.}}
+</section>
+{{end}}
+
+{{template "output" dict "Title" "stdout" "Lines" .Stdout "Total" .StdoutTotal "ID" .Call.ID "Part" "stdout"}}
+{{template "output" dict "Title" "stderr" "Lines" .Stderr "Total" .StderrTotal "ID" .Call.ID "Part" "stderr"}}
+{{end}}
+
+{{define "output"}}
+{{if .Total}}
+<section class="panel">
+  <div class="panel-head"><h2>{{.Title}} <span class="muted">({{.Total}} {{if eq .Total 1}}line{{else}}lines{{end}})</span></h2><a href="/calls/{{.ID}}/{{.Part}}">raw</a></div>
+  <div class="output">
+    {{range .Lines}}{{if .JSON}}{{.JSON}}{{else}}<pre class="out-line">{{.Text}}</pre>{{end}}{{end}}
+  </div>
+  {{if gt .Total (len .Lines)}}<p class="note muted">Showing the first {{len .Lines}} lines. <a href="/calls/{{.ID}}/{{.Part}}">Full output</a></p>{{end}}
+</section>
+{{end}}
+{{end}}

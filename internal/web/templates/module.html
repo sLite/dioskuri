@@ -1,0 +1,67 @@
+{{define "content"}}
+{{with .Error}}<p class="flash err" role="alert">Agent: {{.}}</p>{{end}}
+{{with .Result}}
+<p class="crumbs"><a href="/runs">History</a> / <a href="/runs/{{$.RunID}}">run #{{$.RunID}}</a> / {{.Module}}</p>
+<h1>{{.Module}}: <span class="status s-{{status .Status}}">{{.Status}}</span></h1>
+
+<section class="panel">
+  <dl class="facts">
+    <div><dt>Type</dt><dd>{{.Type}}</dd></div>
+    <div><dt>Host</dt><dd class="mono">{{.SnapshotHost}}</dd></div>
+    <div><dt>Duration</dt><dd class="mono">{{dur .StartedAt .FinishedAt}}</dd></div>
+    <div><dt>New / changed files</dt><dd class="mono">{{.FilesNew}} / {{.FilesChanged}}</dd></div>
+    <div><dt>Read</dt><dd class="mono">{{bytes .BytesProcessed}}</dd></div>
+    <div><dt>Speed</dt><dd class="mono">{{speed .BytesProcessed .BackupSeconds}}</dd></div>
+    <div><dt>Added</dt><dd class="mono">{{bytes .BytesAdded}}</dd></div>
+    <div><dt>Snapshots</dt><dd class="mono">{{range .Snapshots}}{{short .}} {{else}}–{{end}}</dd></div>
+  </dl>
+</section>
+
+{{with .Error}}
+<section class="panel">
+  <h2>Error</h2>
+  <pre class="log">{{.}}</pre>
+</section>
+{{end}}
+{{end}}
+
+{{if .Reasons}}
+<section class="panel">
+  <h2>Warnings by cause <span class="muted">({{.Total}} in total)</span></h2>
+  <table>
+    <thead><tr><th class="num">Count</th><th>Cause</th><th>Example</th></tr></thead>
+    <tbody>
+    {{range .Reasons}}
+    <tr><td class="mono num">{{.Count}}</td><td>{{.Reason}}</td><td class="mono wrap cmd">{{.Example}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>All warnings</h2><a href="/runs/{{.RunID}}/warnings/{{.Result.Module}}">raw</a></div>
+  <pre class="log tall">{{range .Shown}}{{.}}
+{{end}}</pre>
+  {{if gt .Total (len .Shown)}}<p class="note muted">Showing the first {{len .Shown}} of {{.Total}}. <a href="/runs/{{.RunID}}/warnings/{{.Result.Module}}">Full list</a></p>{{end}}
+</section>
+{{end}}
+
+{{with .Calls}}
+<section class="panel">
+  <h2>restic calls</h2>
+  <table>
+    <thead><tr><th>Started</th><th>Command</th><th class="num">Exit</th><th class="num">Duration</th></tr></thead>
+    <tbody>
+    {{range .}}
+    <tr>
+      <td class="mono">{{date .StartedAt}}</td>
+      <td class="mono wrap cmd"><a href="/calls/{{.ID}}">{{.Command}}</a></td>
+      <td class="mono num">{{if .ExitCode}}<span class="status s-failed">{{.ExitCode}}</span>{{else}}0{{end}}</td>
+      <td class="mono num">{{ms .Duration}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+{{end}}

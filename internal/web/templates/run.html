@@ -1,0 +1,75 @@
+{{define "content"}}
+{{with .Error}}<p class="flash err" role="alert">Agent: {{.}}</p>{{end}}
+{{with .Run}}
+<p class="crumbs"><a href="/runs">History</a> / run #{{.ID}}</p>
+<h1>Run #{{.ID}} on {{.Disk}}: <span class="status s-{{status .Status}}">{{.Status}}</span></h1>
+
+<section class="panel">
+  <dl class="facts">
+    <div><dt>Started</dt><dd class="mono">{{date .StartedAt}}</dd></div>
+    <div><dt>Duration</dt><dd class="mono">{{if not .FinishedAt.IsZero}}{{dur .StartedAt .FinishedAt}}{{else}}running{{end}}</dd></div>
+    <div><dt>Added</dt><dd class="mono">{{bytes .BytesAdded}}</dd></div>
+    <div><dt>Check</dt><dd>{{with .CheckStatus}}<span class="status s-{{status .}}">{{.}}</span>{{else}}<span class="muted">not run</span>{{end}}</dd></div>
+    {{if .RepoSize}}
+    <div><dt>Repository</dt><dd class="mono">{{bytes .RepoSize}}</dd></div>
+    <div><dt>Prune freed</dt><dd class="mono">{{bytes .PruneFreed}}</dd></div>
+    {{end}}
+  </dl>
+  {{with .Error}}<p class="note err">{{.}}</p>{{end}}
+</section>
+
+<section class="panel">
+  <h2>Modules</h2>
+  <table>
+    <thead><tr><th>Module</th><th>Type</th><th>Host</th><th>Status</th><th class="num">Duration</th><th class="num">New</th><th class="num">Changed</th><th class="num">Read</th><th class="num">Speed</th><th class="num">Added</th><th>Snapshots</th></tr></thead>
+    <tbody>
+    {{range .Results}}
+    <tr>
+      <td><a href="/runs/{{$.Run.ID}}/modules/{{.Module}}">{{.Module}}</a></td>
+      <td class="muted">{{.Type}}</td>
+      <td class="mono">{{.SnapshotHost}}</td>
+      <td class="nowrap"><span class="status s-{{status .Status}}">{{.Status}}</span>{{if or .Error .Warnings}} · <a href="/runs/{{$.Run.ID}}/modules/{{.Module}}">{{if .Warnings}}{{len .Warnings}} {{if eq (len .Warnings) 1}}warning{{else}}warnings{{end}}{{else}}error{{end}}</a>{{end}}</td>
+      <td class="mono num">{{dur .StartedAt .FinishedAt}}</td>
+      <td class="mono num">{{.FilesNew}}</td>
+      <td class="mono num">{{.FilesChanged}}</td>
+      <td class="mono num">{{bytes .BytesProcessed}}</td>
+      <td class="mono num">{{speed .BytesProcessed .BackupSeconds}}</td>
+      <td class="mono num">{{bytes .BytesAdded}}</td>
+      <td class="mono">{{range .Snapshots}}{{short .}} {{end}}</td>
+    </tr>
+    {{else}}
+    <tr><td colspan="11" class="empty">No module results recorded.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  <p class="note muted">Selected: {{join .Modules ", "}}</p>
+</section>
+
+{{with .CheckOutput}}
+<section class="panel">
+  <h2>Repository check</h2>
+  <pre class="log">{{.}}</pre>
+</section>
+{{end}}
+{{end}}
+
+{{with .Calls}}
+<section class="panel">
+  <h2>restic calls</h2>
+  <table>
+    <thead><tr><th>Started</th><th>Step</th><th>Command</th><th class="num">Exit</th><th class="num">Duration</th></tr></thead>
+    <tbody>
+    {{range .}}
+    <tr>
+      <td class="mono">{{date .StartedAt}}</td>
+      <td class="nowrap">{{.Module}}</td>
+      <td class="mono wrap cmd"><a href="/calls/{{.ID}}">{{.Command}}</a></td>
+      <td class="mono num">{{if .ExitCode}}<span class="status s-failed">{{.ExitCode}}</span>{{else}}0{{end}}</td>
+      <td class="mono num">{{ms .Duration}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+{{end}}
+{{end}}

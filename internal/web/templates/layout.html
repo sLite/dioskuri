@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Dioskuri</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">Dioskuri</a>
+  <nav><a href="/">Overview</a><a href="/runs">History</a></nav>
+</header>
+<main>
+{{template "content" .}}
+</main>
+</body>
+</html>
+
+{{define "runtable"}}
+<table>
+  <thead>
+    <tr><th>Run</th><th>Disk</th><th>Started</th><th class="num">Duration</th><th>Status</th><th class="num">Added</th><th>Check</th></tr>
+  </thead>
+  <tbody>
+  {{range .}}
+  <tr>
+    <td class="mono"><a href="/runs/{{.ID}}">#{{.ID}}</a></td>
+    <td>{{.Disk}}</td>
+    <td class="mono">{{date .StartedAt}}</td>
+    <td class="mono num">{{if not .FinishedAt.IsZero}}{{dur .StartedAt .FinishedAt}}{{else}}running{{end}}</td>
+    <td><span class="status s-{{status .Status}}">{{.Status}}</span></td>
+    <td class="mono num">{{bytes .BytesAdded}}</td>
+    <td>{{with .CheckStatus}}<span class="status s-{{status .}}">{{.}}</span>{{else}}<span class="muted">–</span>{{end}}</td>
+  </tr>
+  {{else}}
+  <tr><td colspan="7" class="empty">No runs yet.</td></tr>
+  {{end}}
+  </tbody>
+</table>
+{{end}}
+
+{{define "flashes"}}
+{{with .Msg}}<p class="flash ok" role="status">{{.}}</p>{{end}}
+{{with .Err}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+{{end}}

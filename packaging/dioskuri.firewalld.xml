@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <short>Dioskuri</short>
+  <description>Dioskuri backup web UI (plain HTTP, no login; allow only trusted LAN sources).</description>
+  <port protocol="tcp" port="8460"/>
+</service>

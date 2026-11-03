@@ -1,0 +1,67 @@
+{{define "content"}}
+<p class="crumbs"><a href="/">Overview</a> / disk</p>
+<h1>Disk {{.Name}}</h1>
+{{if .Missing}}
+<p class="sub">No state recorded yet. It is recorded when the disk is mounted and after every run.</p>
+{{else}}
+<p class="sub">Recorded {{date .State.TakenAt}}{{with .State.RunID}} after <a href="/runs/{{.}}">run #{{.}}</a>{{else}} when the disk was mounted{{end}}.</p>
+{{end}}
+{{with .Error}}<p class="flash err" role="alert">{{.}}</p>{{end}}
+
+{{if not .Missing}}
+<section class="panel">
+  <dl class="facts">
+    <div><dt>Stored</dt><dd class="mono">{{bytes .Stats.TotalSize}}</dd></div>
+    <div><dt>Uncompressed</dt><dd class="mono">{{bytes .Stats.TotalUncompressedSize}}</dd></div>
+    <div><dt>Compression</dt><dd class="mono">{{printf "%.2f×" .Stats.CompressionRatio}}</dd></div>
+    <div><dt>Snapshots</dt><dd class="mono">{{.Stats.SnapshotsCount}}</dd></div>
+  </dl>
+</section>
+
+<section class="panel">
+  <h2>Series</h2>
+  <table>
+    <thead><tr><th>Host</th><th>Module</th><th>Name</th><th class="num">Snapshots</th><th>Latest</th><th class="num">Files</th><th class="num">Size</th></tr></thead>
+    <tbody>
+    {{range .Series}}{{$l := .Latest}}
+    <tr>
+      <td class="mono">{{.Host}}</td>
+      <td class="muted">{{.Module}}</td>
+      <td>{{.Name}}</td>
+      <td class="mono num">{{len .Snapshots}}</td>
+      <td class="mono">{{date $l.Time}}</td>
+      <td class="mono num">{{with $l.Summary}}{{.TotalFilesProcessed}}{{else}}–{{end}}</td>
+      <td class="mono num">{{with $l.Summary}}{{bytes .TotalBytesProcessed}}{{else}}–{{end}}</td>
+    </tr>
+    {{else}}
+    <tr><td colspan="7" class="empty">No snapshots.</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>All snapshots</h2>
+  {{range .Series}}
+  <details>
+    <summary><span class="mono">{{.Host}}</span> / {{.Name}} <span class="muted">({{len .Snapshots}})</span></summary>
+    <table>
+      <thead><tr><th>ID</th><th>Time</th><th class="num">Files</th><th class="num">Size</th><th class="num">Added</th><th>Paths</th></tr></thead>
+      <tbody>
+      {{range .Snapshots}}
+      <tr>
+        <td class="mono">{{short .ID}}</td>
+        <td class="mono">{{date .Time}}</td>
+        <td class="mono num">{{with .Summary}}{{.TotalFilesProcessed}}{{else}}–{{end}}</td>
+        <td class="mono num">{{with .Summary}}{{bytes .TotalBytesProcessed}}{{else}}–{{end}}</td>
+        <td class="mono num">{{with .Summary}}{{bytes .DataAddedPacked}}{{else}}–{{end}}</td>
+        <td class="mono wrap muted">{{join .Paths " "}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </details>
+  {{end}}
+</section>
+{{end}}
+{{end}}

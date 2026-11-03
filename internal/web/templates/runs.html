@@ -1,0 +1,8 @@
+{{define "content"}}
+{{with .Error}}<p class="flash err" role="alert">Agent: {{.}}</p>{{end}}
+<h1>History</h1>
+<p class="sub">All backup runs, newest first.</p>
+<section class="panel">
+{{template "runtable" .Runs}}
+</section>
+{{end}}

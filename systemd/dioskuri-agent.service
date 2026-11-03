@@ -1,0 +1,26 @@
+[Unit]
+Description=Dioskuri backup agent
+Documentation=file:///usr/share/doc/packages/dioskuri/README.md
+After=network-online.target libvirtd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/dioskuri agent
+Restart=on-failure
+RestartSec=10
+UMask=0077
+RuntimeDirectory=dioskuri
+RuntimeDirectoryMode=0750
+StateDirectory=dioskuri
+StateDirectoryMode=0700
+CacheDirectory=dioskuri
+CacheDirectoryMode=0700
+# On stop the agent cancels a running backup and runs module cleanup
+# (VM snapshot merge, unmounts) before exiting; allow time for that.
+KillMode=mixed
+TimeoutStopSec=15min
+# No mount namespacing: disk and source mounts must be visible host-wide.
+
+[Install]
+WantedBy=multi-user.target

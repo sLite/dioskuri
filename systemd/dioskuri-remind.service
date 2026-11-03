@@ -1,0 +1,8 @@
+[Unit]
+Description=Dioskuri backup reminder
+Requires=dioskuri-agent.service
+After=dioskuri-agent.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/dioskuri remind
