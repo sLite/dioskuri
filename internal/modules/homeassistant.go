@@ -172,7 +172,7 @@ func (h *HomeAssistant) Cleanup(ctx context.Context, env *Env, backedUp bool) er
 		return nil
 	}
 	if !backedUp {
-		env.Logf("%s: keeping backup %s on Home Assistant because it was not stored", h.cfg.Name, h.created)
+		env.Logf("%s: keeping backup %s on Home Assistant because it was not stored completely", h.cfg.Name, h.created)
 		return nil
 	}
 	backups, err := h.list(ctx, env)

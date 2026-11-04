@@ -109,6 +109,18 @@ known_hosts = "/etc/dioskuri/creds/known_hosts"
 #fallback = "shutdown"
 #shutdown_timeout = "5m"
 
+# A Google Drive folder through an rclone remote in
+# /etc/dioskuri/creds/rclone.conf (see README, Google Drive). Without
+# takeout_folder the folder is backed up as it is. With takeout_folder = true,
+# its Google Takeout .zip/.tgz archives are extracted, their contents backed
+# up, and the archives deleted permanently (not trashed: Takeout exports the
+# trash) once the snapshot is complete; other files are skipped.
+#[[gdrive]]
+#name = "takeout-daniel"
+#remote = "gdrive-daniel"
+#folder = "Takeout"
+#takeout_folder = true
+
 # Reminders mailed by dioskuri-remind.timer: yearly on month/day, or monthly
 # on day (1-28) without month. Sent once per occurrence; if the server is off
 # that day, within the following 7 days.

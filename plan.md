@@ -362,6 +362,17 @@ Checks: `make check` (`go vet` and `go test -race`) in `backup/`.
 - 0.4.1/0.4.2 UI: warnings moved from the run page to a module detail page
   (counted by cause, full log); restic call output is reached through the call
   page only.
-- Not yet verified on the server: restic's handling of relative paths under
+- `gdrive` module (user request, 2026-11-04): Google Drive folders through
+  rclone (read-only mount, own OAuth client per README), one remote per Google
+  account; first use is the Google Takeout export of two users (~15 GB each).
+  `takeout_folder` (user decision: the only mode that extracts or deletes)
+  unpacks Takeout archives with Go's archive/zip and archive/tar so restic can
+  deduplicate between monthly full exports, then deletes only unchanged, listed
+  archives permanently (not trashed: a Drive Takeout includes the trash and
+  would contain the previous export), only after a complete snapshot; other folders are
+  backed up as they are; `backedUp` in module cleanup is now false for incomplete snapshots.
+- Not yet verified on the server: rclone from the Leap repositories
+  (version, `mount --daemon` with fuse3), reading zip archives over the
+  uncached mount, restic's handling of relative paths under
   mount points, sshfs with `sudo sftp-server`, and the quiesced snapshot of the
   Coolify VM. Check these during onboarding.

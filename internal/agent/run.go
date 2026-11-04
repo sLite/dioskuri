@@ -302,20 +302,23 @@ func (a *Agent) runModule(ctx context.Context, runID int64, m modules.Module, re
 	}
 
 	var errs []error
+	complete := true
 	sources, err := m.Prepare(ctx, env)
 	if err != nil {
 		errs = append(errs, fmt.Errorf("prepare: %w", err))
 	} else {
 		for _, src := range sources {
-			if err := a.backupSource(ctx, m.Name(), src, repo, &res); err != nil {
+			incomplete, err := a.backupSource(ctx, m.Name(), src, repo, &res)
+			if err != nil {
 				errs = append(errs, err)
 				break
 			}
+			complete = complete && !incomplete
 		}
 	}
 	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
 	defer cancel()
-	backedUp := len(errs) == 0 && ctx.Err() == nil
+	backedUp := len(errs) == 0 && complete && ctx.Err() == nil
 	if err := m.Cleanup(cctx, env, backedUp); err != nil {
 		errs = append(errs, fmt.Errorf("cleanup: %w", err))
 	}
@@ -340,7 +343,9 @@ func (a *Agent) runModule(ctx context.Context, runID int64, m modules.Module, re
 	return res
 }
 
-func (a *Agent) backupSource(ctx context.Context, module string, src modules.Source, repo *restic.Repo, res *history.ModuleResult) error {
+// backupSource stores one source and reports whether its snapshot is
+// incomplete because restic could not read some items.
+func (a *Agent) backupSource(ctx context.Context, module string, src modules.Source, repo *restic.Repo, res *history.ModuleResult) (bool, error) {
 	what := strings.Join(src.Paths, ", ")
 	if len(src.StdinCommand) > 0 {
 		what = src.StdinFilename + " (streamed)"
@@ -363,7 +368,7 @@ func (a *Agent) backupSource(ctx context.Context, module string, src modules.Sou
 		StdinCommand: src.StdinCommand, StdinFilename: src.StdinFilename,
 	}, onStatus)
 	if err != nil {
-		return fmt.Errorf("restic backup: %w", err)
+		return false, fmt.Errorf("restic backup: %w", err)
 	}
 	res.SnapshotHost = src.Host
 	res.BytesProcessed += sum.TotalBytesProcessed
@@ -392,7 +397,7 @@ func (a *Agent) backupSource(ctx context.Context, module string, src modules.Sou
 		res.Warnings = append(res.Warnings, msg)
 		a.logf("%s: warning: %s", module, msg)
 	}
-	return nil
+	return sum.Incomplete, nil
 }
 
 // rateMeter measures the current read speed over the last rateWindow.

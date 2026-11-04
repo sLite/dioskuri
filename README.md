@@ -42,6 +42,7 @@ headers; that is not authentication.
 | `files`, `smb` | Read-only, encrypted CIFS mount | Locked files are skipped and reported |
 | `homeassistant` | A fresh full backup created with `ha backups new` over the HA OS SSH add-on, streamed into restic as `homeassistant.tar` | Home Assistant's own backup |
 | `unifi` | UniFi Network app backup (`.unf`, all network settings) via the console's HTTPS API, as `unifi.unf` | The app's own backup |
+| `gdrive` | A Google Drive folder through a read-only `rclone mount`. With `takeout_folder`, its `.zip`/`.tgz` archives are unpacked to the stage directory, their contents backed up, and the archives deleted permanently | Files as read during the backup; Takeout archives as listed at the start |
 | `libvirt_vm` | Disk images, `virsh dumpxml --inactive`, NVRAM, and emulated TPM state (`/var/lib/libvirt/swtpm/<uuid>`); local or over SSH | Running: quiesced external snapshot, then `blockcommit`. Shut off: direct, and fails if the VM started meanwhile. |
 
 ### Snapshots
@@ -173,6 +174,66 @@ dioskuri ALL=(root) NOPASSWD: /usr/bin/virsh, /usr/bin/rm -f -- *.dioskuri-*
 Verify the paths on each host. Check a new config before activating it:
 `dioskuri check-config /path/to/config.toml`.
 
+## Google Drive
+
+`gdrive` modules read Drive through rclone (`zypper install rclone`; the
+mount uses FUSE like sshfs). Each Google account is one rclone remote in
+`/etc/dioskuri/creds/rclone.conf`, with its own login.
+
+1. Once, in the [Google Cloud Console](https://console.cloud.google.com/):
+   create a project, enable the *Google Drive API*, configure the OAuth consent
+   screen (user type external), and create an OAuth client of
+   type *Desktop app*. Then set the consent screen's publishing status to
+   **In production**: in *Testing*, Google expires the login after 7 days.
+   One client serves all accounts; Google warns that the app is not verified,
+   which is fine for your own accounts.
+2. Per account, on the server as root:
+   `rclone config --config /etc/dioskuri/creds/rclone.conf`, new remote
+   (for example `gdrive-daniel`), storage `drive`, the client ID and secret
+   from step 1, scope `drive` (full access; `drive.readonly` cannot delete),
+   and answer the browser question with *n*: run the shown
+   `rclone authorize` command on a machine with a browser and paste the result.
+   Then `chmod 600 /etc/dioskuri/creds/rclone.conf`.
+3. Configure the module:
+
+```toml
+[[gdrive]]
+name = "takeout-daniel"
+remote = "gdrive-daniel"
+folder = "Takeout"
+takeout_folder = true
+```
+
+rclone refreshes the access token on every run and writes it back to the
+config file. The login stays valid as long as it is used at least every six
+months and not revoked in the Google account; if it expires, the module fails
+with an rclone error and `rclone config reconnect gdrive-daniel: --config
+/etc/dioskuri/creds/rclone.conf` renews it.
+
+Without `takeout_folder`, the folder is backed up as it is, including
+subfolders; nothing is extracted or deleted. Google Docs, Sheets, and Slides
+are stored as rclone exports them (`.docx`, `.xlsx`, …).
+
+With `takeout_folder = true`, each archive is unpacked into
+`/var/lib/dioskuri/stage/<module>/<export>/`, where `<export>` is the file name
+without the part number (`takeout-20261101T120000Z-001.zip` →
+`takeout-20261101T120000Z`), so the parts of one export form one tree. Every
+Takeout is a full export; extracted, restic stores only what changed since the
+last one. The stage needs the uncompressed size of one module's export and is
+emptied after the module. Extraction verifies the archives' checksums; a
+damaged archive fails the module. Other files in the folder are skipped with a
+warning.
+
+After the backup, the archives are deleted permanently, only if the snapshot
+is complete, and only archives that were listed before the backup and are
+unchanged (same ID, size, and time). They are not moved to the trash because
+a Drive export includes the trash, so the next Takeout would contain this one.
+Afterwards the extracted contents in the repository are the only copy; the
+original archives are not kept. A folder with nothing to back up gives a warning and no
+snapshot. Drive allows several files with the same name; the mount shows only
+one of them, and in a Takeout folder they are skipped and never deleted
+(`rclone dedupe` can rename them).
+
 For Windows, create a local user with read access to the shares and put its
 credentials in a root-only file referenced by `creds`.
 
@@ -211,6 +272,7 @@ every repository, protected by the restic password.
 | `known_hosts` | Pinned host keys of all remote hosts |
 | `unifi` | Login of the local UniFi user: `username=` and `password=` lines, like SMB credentials |
 | `<host>` (SMB) | `username=`/`password=` file for a Windows share |
+| `rclone.conf` | rclone remotes for `gdrive` modules with their OAuth client and tokens |
 
 The restic repository password is not stored anywhere on the server; keep it
 in the password manager.

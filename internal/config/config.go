@@ -24,6 +24,7 @@ type Config struct {
 	LibvirtVMs    []LibvirtVM     `toml:"libvirt_vm"`
 	HomeAssistant []HomeAssistant `toml:"homeassistant"`
 	UniFi         []UniFi         `toml:"unifi"`
+	GDrives       []GDrive        `toml:"gdrive"`
 	Reminders     []Reminder      `toml:"reminder"`
 }
 
@@ -76,6 +77,21 @@ type Host struct {
 	// Virsh and Rm are used by libvirt_vm modules on this host.
 	Virsh string `toml:"virsh"`
 	Rm    string `toml:"rm"`
+}
+
+// GDrive backs up a Google Drive folder through an rclone remote.
+type GDrive struct {
+	Name string `toml:"name"`
+	// Remote is the rclone remote in /etc/dioskuri/creds/rclone.conf.
+	Remote string `toml:"remote"`
+	// Folder is the path below the Drive root; empty is the whole Drive.
+	Folder string `toml:"folder"`
+	// TakeoutFolder marks a folder Google Takeout exports to. Its .zip and
+	// .tgz archives are extracted and their contents backed up, so restic can
+	// deduplicate between exports, and then deleted permanently; other files
+	// are skipped. Otherwise the folder is backed up as it is and nothing is
+	// extracted or deleted.
+	TakeoutFolder bool `toml:"takeout_folder"`
 }
 
 // Reminder mails a fixed message every year on Month/Day, or every month on
@@ -221,6 +237,9 @@ func (c *Config) Modules() []ModuleRef {
 	}
 	for _, u := range c.UniFi {
 		refs = append(refs, ModuleRef{u.Name, "unifi"})
+	}
+	for _, g := range c.GDrives {
+		refs = append(refs, ModuleRef{g.Name, "gdrive"})
 	}
 	return refs
 }
@@ -397,8 +416,30 @@ func (c *Config) Validate() error {
 			errs = append(errs, fmt.Errorf("libvirt_vm %s: fallback must be none, shutdown, or crash-consistent", v.Name))
 		}
 	}
+	for _, g := range c.GDrives {
+		checkName("gdrive", g.Name)
+		errs = append(errs, validateGDrive(g)...)
+	}
 	errs = append(errs, c.validateReminders()...)
 	return errors.Join(errs...)
+}
+
+// rcloneRemoteRe allows rclone remote names without spaces, which would need
+// quoting elsewhere.
+var rcloneRemoteRe = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
+
+func validateGDrive(g GDrive) []error {
+	var errs []error
+	if !rcloneRemoteRe.MatchString(g.Remote) {
+		errs = append(errs, fmt.Errorf("gdrive %s: remote %q must be an rclone remote name (letters, digits, _ . -)", g.Name, g.Remote))
+	}
+	if strings.HasPrefix(g.Folder, "/") || strings.HasPrefix(g.Folder, "-") || strings.Contains(g.Folder, "..") || strings.Contains(g.Folder, ":") {
+		errs = append(errs, fmt.Errorf("gdrive %s: folder %q must be a relative path without .. or :", g.Name, g.Folder))
+	}
+	if g.TakeoutFolder && strings.Trim(g.Folder, "/") == "" {
+		errs = append(errs, fmt.Errorf("gdrive %s: takeout_folder needs a folder, not the whole Drive", g.Name))
+	}
+	return errs
 }
 
 func (c *Config) validateReminders() []error {

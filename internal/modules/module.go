@@ -12,6 +12,7 @@ import (
 	"dioskuri/internal/config"
 	"dioskuri/internal/execx"
 	"dioskuri/internal/hosts"
+	"dioskuri/internal/paths"
 )
 
 // Source is one restic backup call produced by a module. Host is the machine
@@ -56,7 +57,7 @@ type Module interface {
 	Prepare(ctx context.Context, env *Env) ([]Source, error)
 	// Cleanup undoes Prepare. It runs even if Prepare or the backup failed, so
 	// it must only undo steps that happened. backedUp is true only if every
-	// source was stored in the repository.
+	// source was stored in the repository and no snapshot is incomplete.
 	Cleanup(ctx context.Context, env *Env, backedUp bool) error
 }
 
@@ -98,6 +99,12 @@ func Build(cfg *config.Config, selected []string) ([]Module, error) {
 		if len(want) == 0 || want[u.Name] {
 			mods = append(mods, &UniFi{cfg: u})
 			delete(want, u.Name)
+		}
+	}
+	for _, g := range cfg.GDrives {
+		if len(want) == 0 || want[g.Name] {
+			mods = append(mods, &GDrive{cfg: g, rcloneConfig: paths.RcloneConfig})
+			delete(want, g.Name)
 		}
 	}
 	if len(want) > 0 {

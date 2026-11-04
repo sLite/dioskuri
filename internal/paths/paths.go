@@ -16,6 +16,9 @@ const (
 	// RepoSubdir is the restic repository directory on a backup disk.
 	RepoSubdir = "restic"
 
+	// RcloneConfig holds the rclone remotes and their OAuth tokens.
+	RcloneConfig = "/etc/dioskuri/creds/rclone.conf"
+
 	WebUser = "dioskuri"
 )
 
@@ -35,7 +38,8 @@ const (
 	MkfsExt4 = "/usr/sbin/mkfs.ext4"
 	Blockdev = "/usr/sbin/blockdev"
 	Virsh    = "/usr/bin/virsh"
+	Rclone   = "/usr/bin/rclone"
 )
 
 // Required lists executables the agent checks at startup.
-var Required = []string{Restic, SSH, SSHFS, Mount, Umount, Lsblk, Udevadm, Sync, Sendmail, Blockdev, Virsh}
+var Required = []string{Restic, SSH, SSHFS, Mount, Umount, Lsblk, Udevadm, Sync, Sendmail, Blockdev, Virsh, Rclone}

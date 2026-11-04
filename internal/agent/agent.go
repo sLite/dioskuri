@@ -247,6 +247,13 @@ func describeModules(cfg *config.Config) []api.Module {
 	for _, u := range cfg.UniFi {
 		out = append(out, api.Module{Name: u.Name, Type: "unifi", Summary: "Network app backup from " + u.URL})
 	}
+	for _, g := range cfg.GDrives {
+		summary := "Google Drive " + g.Remote + ":" + g.Folder
+		if g.TakeoutFolder {
+			summary += ", Takeout archives extracted and deleted"
+		}
+		out = append(out, api.Module{Name: g.Name, Type: "gdrive", Summary: summary})
+	}
 	return out
 }
 

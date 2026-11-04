@@ -59,6 +59,12 @@ host = "laptop"
 fallback = "shutdown"
 shutdown_timeout = "10m"
 
+[[gdrive]]
+name = "takeout-daniel"
+remote = "gdrive-daniel"
+folder = "Takeout"
+takeout_folder = true
+
 [[reminder]]
 name = "google-takeout"
 month = 11
@@ -99,7 +105,7 @@ func TestParseValid(t *testing.T) {
 	if c.UniFi[0].Site != "default" || c.UniFi[0].Pin() != "90a0b26de3dd5e902caa5b6755d2a87c4de6b5dd2a88e8a361b9583af174f5c5" {
 		t.Errorf("unifi: %+v pin %s", c.UniFi[0], c.UniFi[0].Pin())
 	}
-	if len(c.Modules()) != 7 {
+	if len(c.Modules()) != 8 {
 		t.Errorf("modules = %v", c.Modules())
 	}
 }
@@ -225,6 +231,25 @@ subject = "x"
 name = "r"
 day = 2
 subject = "y"`,
+		"gdrive g: remote \"my drive\" must be an rclone remote name": `
+[[gdrive]]
+name = "g"
+remote = "my drive"`,
+		"gdrive g: folder \"../x\" must be a relative path": `
+[[gdrive]]
+name = "g"
+remote = "r"
+folder = "../x"`,
+		"gdrive g: folder \"other:x\" must be a relative path": `
+[[gdrive]]
+name = "g"
+remote = "r"
+folder = "other:x"`,
+		"gdrive g: takeout_folder needs a folder": `
+[[gdrive]]
+name = "g"
+remote = "r"
+takeout_folder = true`,
 		"due_day must be between 1 and 28": `
 [schedule]
 due_day = 31`,

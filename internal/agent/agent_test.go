@@ -75,6 +75,8 @@ type harness struct {
 	// writeMountInfo marks the fake disk mount as present or absent.
 	writeMountInfo func(mounted bool)
 	statsCalls     int
+	// incompleteBackup makes restic backup exit 3: snapshot stored, items unreadable.
+	incompleteBackup bool
 }
 
 const summary = `{"message_type":"summary","files_new":1,"files_changed":2,"data_added":100,"data_added_packed":50,"snapshot_id":"snap"}`
@@ -155,6 +157,9 @@ func (h *harness) handle(diskMount string) func(execx.Cmd) (execx.Result, error)
 			case "cat":
 				return execx.Result{Stdout: []byte(`{"id":"` + h.repoID + `"}`)}, nil
 			case "backup":
+				if h.incompleteBackup && !slices.Contains(c.Args, "name=dioskuri") {
+					return execx.Result{Stdout: []byte(summary + "\n"), ExitCode: 3}, &execx.ExitError{Cmd: "restic", Code: 3}
+				}
 				return execx.Result{Stdout: []byte(summary + "\n")}, nil
 			case "stats":
 				// Before forget --prune 1000 bytes, afterwards 800.
@@ -302,6 +307,20 @@ func TestRunContinuesAfterModuleFailure(t *testing.T) {
 	}
 	if st, _ := h.agent.Status(context.Background()); st.State != api.Idle || st.Due.Disk != "castor" {
 		t.Errorf("status = %+v", st)
+	}
+}
+
+func TestIncompleteSnapshotIsNotBackedUp(t *testing.T) {
+	a := &fakeModule{name: "a"}
+	h := newHarness(t, a)
+	h.incompleteBackup = true
+	h.mount(t)
+	run := h.runAndWait(t)
+	if len(run.Results) != 1 || run.Results[0].Status != history.Warning {
+		t.Fatalf("results = %+v", run.Results)
+	}
+	if !a.cleaned || a.backedUp {
+		t.Errorf("cleanup: cleaned=%v backedUp=%v", a.cleaned, a.backedUp)
 	}
 }
 

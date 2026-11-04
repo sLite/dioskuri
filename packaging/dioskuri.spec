@@ -17,6 +17,8 @@ Requires:       util-linux
 Requires:       /usr/sbin/sendmail
 Requires(pre):  /usr/bin/systemd-sysusers
 Recommends:     libvirt-client
+# gdrive modules.
+Recommends:     rclone
 # The %pre scriptlet creates the user; declare it like sysuser-tools does.
 Provides:       user(dioskuri)
 Provides:       group(dioskuri)
