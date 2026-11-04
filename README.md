@@ -13,7 +13,13 @@ two disks `castor` and `pollux`. Design background is in [plan.md](plan.md).
 - `dioskuri-web.service` (user `dioskuri`, sandboxed) serves the UI on port 8460
   and forwards actions to the agent.
 - `dioskuri-remind.timer` asks the agent daily at 18:00 whether a backup is due
-  and mails a reminder naming the disk to plug in.
+  and mails a reminder naming the disk to plug in. A backup is due on
+  `[schedule] due_day` (default the 15th) of the month after the last
+  successful run, so a late backup does not shift later reminders. The same
+  check mails the `[[reminder]]` entries from the config, yearly or monthly
+  messages unrelated to backups (for example renewing a Google Takeout
+  schedule); each is sent once per occurrence, or within 7 days if the server
+  was off that day.
 
 A run: unlock the disk in the UI with the repository password, select modules,
 start. Each module prepares its sources (mounts, VM snapshots), restic backs
@@ -182,7 +188,7 @@ everything needed to reconstruct a run:
 | `module_warnings` | Every warning, including every file restic could not read |
 | `restic_calls` | Every restic call, also outside runs (password check, state refresh): run, disk, step, command (never the password), start, duration, exit code, backup summary JSON, full stdout (without backup progress lines) and full stderr, each capped at 64 MiB with a marker |
 | `repo_states` | Per disk, when mounted and after every run: `restic snapshots --json` and `restic stats --mode raw-data --json` |
-| `disks`, `meta` | Enrolled disks, last reminder |
+| `disks`, `meta` | Enrolled disks, last backup reminder, last send of each `[[reminder]]` (`reminder:<name>`) |
 
 The UI shows the newest state of each disk at `/disks/<name>` (linked from the
 disk cards), so you can see what an unplugged disk holds; each run's page lists

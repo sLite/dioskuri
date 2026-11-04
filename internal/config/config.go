@@ -24,6 +24,7 @@ type Config struct {
 	LibvirtVMs    []LibvirtVM     `toml:"libvirt_vm"`
 	HomeAssistant []HomeAssistant `toml:"homeassistant"`
 	UniFi         []UniFi         `toml:"unifi"`
+	Reminders     []Reminder      `toml:"reminder"`
 }
 
 type Web struct {
@@ -40,8 +41,8 @@ type Mail struct {
 }
 
 type Schedule struct {
-	IntervalDays int `toml:"interval_days"`
-	RepeatDays   int `toml:"repeat_days"`
+	DueDay     int `toml:"due_day"`
+	RepeatDays int `toml:"repeat_days"`
 }
 
 type Retention struct {
@@ -75,6 +76,16 @@ type Host struct {
 	// Virsh and Rm are used by libvirt_vm modules on this host.
 	Virsh string `toml:"virsh"`
 	Rm    string `toml:"rm"`
+}
+
+// Reminder mails a fixed message every year on Month/Day, or every month on
+// Day when Month is 0.
+type Reminder struct {
+	Name    string `toml:"name"`
+	Month   int    `toml:"month"`
+	Day     int    `toml:"day"`
+	Subject string `toml:"subject"`
+	Body    string `toml:"body"`
 }
 
 // Files backs up paths from the server, a host over sshfs, or an SMB share.
@@ -259,8 +270,8 @@ func (c *Config) applyDefaults() {
 	if c.Mail.From == "" {
 		c.Mail.From = "dioskuri"
 	}
-	if c.Schedule.IntervalDays == 0 {
-		c.Schedule.IntervalDays = 30
+	if c.Schedule.DueDay == 0 {
+		c.Schedule.DueDay = 15
 	}
 	if c.Schedule.RepeatDays == 0 {
 		c.Schedule.RepeatDays = 3
@@ -329,8 +340,12 @@ var (
 // Validate checks the configuration for errors.
 func (c *Config) Validate() error {
 	var errs []error
-	if c.Schedule.IntervalDays < 1 || c.Schedule.RepeatDays < 1 {
-		errs = append(errs, errors.New("schedule: interval_days and repeat_days must be positive"))
+	// Capped at 28 so every month has the day.
+	if c.Schedule.DueDay < 1 || c.Schedule.DueDay > 28 {
+		errs = append(errs, errors.New("schedule: due_day must be between 1 and 28"))
+	}
+	if c.Schedule.RepeatDays < 1 {
+		errs = append(errs, errors.New("schedule: repeat_days must be positive"))
 	}
 	if c.Retention.KeepMonthly < 0 || c.Retention.KeepYearly < 0 {
 		errs = append(errs, errors.New("retention: values must not be negative"))
@@ -382,7 +397,48 @@ func (c *Config) Validate() error {
 			errs = append(errs, fmt.Errorf("libvirt_vm %s: fallback must be none, shutdown, or crash-consistent", v.Name))
 		}
 	}
+	errs = append(errs, c.validateReminders()...)
 	return errors.Join(errs...)
+}
+
+func (c *Config) validateReminders() []error {
+	var errs []error
+	seen := map[string]bool{}
+	for _, r := range c.Reminders {
+		if !nameRe.MatchString(r.Name) {
+			errs = append(errs, fmt.Errorf("reminder: name %q must be lowercase letters, digits, and dashes", r.Name))
+		}
+		if seen[r.Name] {
+			errs = append(errs, fmt.Errorf("reminder: duplicate name %q", r.Name))
+		}
+		seen[r.Name] = true
+		if err := validateReminderDate(r.Month, r.Day); err != nil {
+			errs = append(errs, fmt.Errorf("reminder %s: %w", r.Name, err))
+		}
+		if strings.TrimSpace(r.Subject) == "" {
+			errs = append(errs, fmt.Errorf("reminder %s: subject is required", r.Name))
+		}
+	}
+	return errs
+}
+
+// validateReminderDate accepts a day that exists every year (no February 29),
+// or every month (1-28) when month is 0.
+func validateReminderDate(month, day int) error {
+	switch {
+	case month == 0:
+		if day < 1 || day > 28 {
+			return errors.New("day must be between 1 and 28 for a monthly reminder")
+		}
+	case month < 1 || month > 12:
+		return errors.New("month must be between 1 and 12")
+	default:
+		// 2001 is not a leap year; time.Date normalizes nonexistent days.
+		if t := time.Date(2001, time.Month(month), day, 0, 0, 0, 0, time.UTC); day < 1 || t.Day() != day {
+			return fmt.Errorf("day %d does not exist every year in month %d", day, month)
+		}
+	}
+	return nil
 }
 
 var (

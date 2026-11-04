@@ -58,6 +58,12 @@ name = "win11"
 host = "laptop"
 fallback = "shutdown"
 shutdown_timeout = "10m"
+
+[[reminder]]
+name = "google-takeout"
+month = 11
+day = 1
+subject = "Recreate the Google Takeout schedule"
 `
 
 func TestParseValid(t *testing.T) {
@@ -80,7 +86,7 @@ func TestParseValid(t *testing.T) {
 	if c.LibvirtVMs[1].ShutdownTimeout.Duration != 10*time.Minute {
 		t.Errorf("shutdown_timeout = %v", c.LibvirtVMs[1].ShutdownTimeout)
 	}
-	if c.Schedule.IntervalDays != 30 || c.Retention.KeepMonthly != 12 || c.Check.ReadDataSubset != "5%" {
+	if c.Schedule.DueDay != 15 || c.Retention.KeepMonthly != 12 || c.Check.ReadDataSubset != "5%" {
 		t.Errorf("defaults not applied: %+v %+v %+v", c.Schedule, c.Retention, c.Check)
 	}
 	ha, ok := c.HostByName("ha")
@@ -189,6 +195,39 @@ public_key_sha256 = "90a0b26de3dd5e902caa5b6755d2a87c4de6b5dd2a88e8a361b9583af17
 [[files]]
 name = "Bad Name"
 paths = ["/etc"]`,
+		"reminder takeout: day 29 does not exist every year in month 2": `
+[[reminder]]
+name = "takeout"
+month = 2
+day = 29
+subject = "x"`,
+		"reminder r: day must be between 1 and 28 for a monthly reminder": `
+[[reminder]]
+name = "r"
+day = 31
+subject = "x"`,
+		"reminder r: month must be between 1 and 12": `
+[[reminder]]
+name = "r"
+month = 13
+day = 1
+subject = "x"`,
+		"reminder r: subject is required": `
+[[reminder]]
+name = "r"
+day = 1`,
+		"reminder: duplicate name": `
+[[reminder]]
+name = "r"
+day = 1
+subject = "x"
+[[reminder]]
+name = "r"
+day = 2
+subject = "y"`,
+		"due_day must be between 1 and 28": `
+[schedule]
+due_day = 31`,
 	}
 	for want, input := range cases {
 		_, err := Parse(input)

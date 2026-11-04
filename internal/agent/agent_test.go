@@ -375,19 +375,63 @@ func TestRemind(t *testing.T) {
 	now := time.Date(2027, 3, 1, 18, 0, 0, 0, time.UTC)
 	h.agent.now = func() time.Time { return now }
 	sent, err := h.agent.Remind(context.Background())
-	if err != nil || !sent {
+	if err != nil || sent != 1 {
 		t.Fatalf("first reminder: %v, %v", sent, err)
 	}
 	if body := h.runner.Stdins[len(h.runner.Stdins)-1]; !strings.Contains(body, "plug in castor") {
 		t.Errorf("body = %s", body)
 	}
 	sent, _ = h.agent.Remind(context.Background())
-	if sent {
+	if sent != 0 {
 		t.Error("reminder repeated the same day")
 	}
 	now = now.Add(3 * 24 * time.Hour)
-	if sent, _ = h.agent.Remind(context.Background()); !sent {
+	if sent, _ = h.agent.Remind(context.Background()); sent != 1 {
 		t.Error("no reminder after repeat interval")
+	}
+}
+
+func TestRemindCustom(t *testing.T) {
+	h := newHarness(t)
+	h.agent.cfg.Reminders = []config.Reminder{{Name: "takeout", Month: 11, Day: 1, Subject: "Recreate the Google Takeout schedule", Body: "It expires after 12 exports."}}
+	now := time.Date(2027, 10, 31, 18, 0, 0, 0, time.UTC)
+	h.agent.now = func() time.Time { return now }
+	// takeoutMails runs the reminder check and returns the takeout mails it
+	// sent; the backup reminder is due too and ignored.
+	takeoutMails := func() []string {
+		t.Helper()
+		before := len(h.runner.Stdins)
+		if _, err := h.agent.Remind(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, m := range h.runner.Stdins[before:] {
+			if strings.Contains(m, "Google Takeout") {
+				out = append(out, m)
+			}
+		}
+		return out
+	}
+	if got := takeoutMails(); len(got) != 0 {
+		t.Errorf("day before: %d mails", len(got))
+	}
+	now = now.Add(24 * time.Hour)
+	got := takeoutMails()
+	if len(got) != 1 {
+		t.Fatalf("on the day: %d mails", len(got))
+	}
+	for _, want := range []string{"Subject: Dioskuri reminder: Recreate the Google Takeout schedule", "It expires after 12 exports."} {
+		if !strings.Contains(got[0], want) {
+			t.Errorf("mail lacks %q:\n%s", want, got[0])
+		}
+	}
+	now = now.Add(24 * time.Hour)
+	if got := takeoutMails(); len(got) != 0 {
+		t.Errorf("day after: %d mails", len(got))
+	}
+	now = time.Date(2028, 11, 1, 18, 0, 0, 0, time.UTC)
+	if got := takeoutMails(); len(got) != 1 {
+		t.Errorf("next year: %d mails", len(got))
 	}
 }
 

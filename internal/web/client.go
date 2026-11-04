@@ -99,8 +99,8 @@ func (c *Client) Eject(ctx context.Context) error {
 	return c.do(ctx, http.MethodPost, "/eject", nil, nil)
 }
 
-func (c *Client) Remind(ctx context.Context) (bool, error) {
-	var out map[string]bool
+func (c *Client) Remind(ctx context.Context) (int, error) {
+	var out map[string]int
 	err := c.do(ctx, http.MethodPost, "/remind", nil, &out)
 	return out["sent"], err
 }

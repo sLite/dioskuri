@@ -20,7 +20,6 @@ import (
 	"dioskuri/internal/execx"
 	"dioskuri/internal/history"
 	"dioskuri/internal/hosts"
-	"dioskuri/internal/mail"
 	"dioskuri/internal/modules"
 	"dioskuri/internal/mounts"
 	"dioskuri/internal/paths"
@@ -217,14 +216,10 @@ func (a *Agent) Status(ctx context.Context) (api.Status, error) {
 		}
 		st.Disks = append(st.Disks, ds)
 	}
-	due := schedule.Next(enrolled, last, a.interval())
+	due := schedule.Next(enrolled, last, a.cfg.Schedule.DueDay)
 	st.Due = api.Due{Disk: due.Disk, LastSuccess: due.LastSuccess, At: due.At, Overdue: due.Overdue(a.now())}
 	st.Modules = describeModules(a.cfg)
 	return st, nil
-}
-
-func (a *Agent) interval() time.Duration {
-	return time.Duration(a.cfg.Schedule.IntervalDays) * 24 * time.Hour
 }
 
 func describeModules(cfg *config.Config) []api.Module {
@@ -396,41 +391,6 @@ func (a *Agent) Cancel() error {
 	a.log.Warn("run cancelled by user", "run", a.run.info.ID)
 	a.run.cancel()
 	return nil
-}
-
-// Remind mails a reminder if a backup is overdue.
-func (a *Agent) Remind(ctx context.Context) (bool, error) {
-	enrolled, err := a.store.Disks(ctx)
-	if err != nil {
-		return false, err
-	}
-	if len(enrolled) == 0 {
-		a.log.Info("no disks enrolled; no reminder")
-		return false, nil
-	}
-	last, err := a.store.LastSuccess(ctx)
-	if err != nil {
-		return false, err
-	}
-	due := schedule.Next(enrolled, last, a.interval())
-	var lastReminder time.Time
-	if v, err := a.store.Meta(ctx, "last_reminder"); err != nil {
-		return false, err
-	} else if v != "" {
-		lastReminder, _ = time.Parse(time.RFC3339, v)
-	}
-	now := a.now()
-	repeat := time.Duration(a.cfg.Schedule.RepeatDays) * 24 * time.Hour
-	if !schedule.ShouldRemind(due, lastReminder, now, repeat) {
-		a.log.Debug("no reminder needed", "due", due.At)
-		return false, nil
-	}
-	subject, body := report.Reminder(due, now, a.cfg.Web.BaseURL)
-	if err := mail.Send(ctx, a.runner, mail.Message{From: a.cfg.Mail.From, To: a.cfg.Mail.To, Subject: subject, Body: body}); err != nil {
-		return false, err
-	}
-	a.log.Info("reminder sent", "disk", due.Disk, "to", a.cfg.Mail.To)
-	return true, a.store.SetMeta(ctx, "last_reminder", now.Format(time.RFC3339))
 }
 
 // ResticCalls lists a run's restic calls without output bodies.

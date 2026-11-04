@@ -125,6 +125,14 @@ func Reminder(due schedule.Due, now time.Time, baseURL string) (subject, body st
 	return subject, b.String()
 }
 
+// Custom formats a configured reminder mail.
+func Custom(subject, body string) (string, string) {
+	if body == "" {
+		body = subject
+	}
+	return "Dioskuri reminder: " + subject, strings.TrimRight(body, "\n") + "\n"
+}
+
 func indent(s string) string {
 	return "  " + strings.ReplaceAll(strings.TrimSpace(s), "\n", "\n  ")
 }

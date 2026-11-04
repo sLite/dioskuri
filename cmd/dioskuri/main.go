@@ -32,7 +32,7 @@ const usage = `usage: dioskuri <command> [flags]
 commands:
   agent    run the root backup agent (systemd: dioskuri-agent.service)
   web      run the web UI (systemd: dioskuri-web.service)
-  remind   mail a reminder if a backup is due (systemd: dioskuri-remind.timer)
+  remind   mail due backup and [[reminder]] reminders (systemd: dioskuri-remind.timer)
   enroll   format a USB disk and create its restic repository (destroys data)
   status   print the agent status as JSON
   check-config [file]  validate a configuration file (default /etc/dioskuri/config.toml)
@@ -179,11 +179,7 @@ func runRemind(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if sent {
-		fmt.Println("reminder sent")
-	} else {
-		fmt.Println("no reminder needed")
-	}
+	fmt.Printf("%d reminders sent\n", sent)
 	return nil
 }
 

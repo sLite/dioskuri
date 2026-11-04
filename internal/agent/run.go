@@ -280,7 +280,7 @@ func (a *Agent) nextDue(ctx context.Context) schedule.Due {
 	if err != nil {
 		return schedule.Due{}
 	}
-	return schedule.Next(enrolled, last, a.interval())
+	return schedule.Next(enrolled, last, a.cfg.Schedule.DueDay)
 }
 
 func (a *Agent) runModule(ctx context.Context, runID int64, m modules.Module, repo *restic.Repo) history.ModuleResult {

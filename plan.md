@@ -224,9 +224,12 @@ SQLite tables:
 
 ## Reminder
 
-`dioskuri-remind.timer` (daily) mails only when the newest successful run is older
-than the interval (default 30 days) and repeats every 3 days until a run
-succeeds. The mail names the disk used least recently and links to the UI.
+`dioskuri-remind.timer` (daily) mails once the due day (default the 15th) of the
+month after the newest successful run has arrived, and repeats every 3 days
+until a run succeeds. The mail names the disk used least recently and links to the UI.
+
+The same check mails configured `[[reminder]]` entries (yearly on a date, or
+monthly on a day) once per occurrence, catching up for 7 days if missed.
 
 ## Web UI
 

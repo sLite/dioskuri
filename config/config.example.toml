@@ -15,7 +15,9 @@ to = "root"
 from = "dioskuri@server.local.slite.org"
 
 [schedule]
-interval_days = 30
+# Day of the month (1-28) a backup is due, counted from the month after the
+# last successful backup.
+due_day = 15
 repeat_days = 3
 
 [retention]
@@ -106,3 +108,16 @@ known_hosts = "/etc/dioskuri/creds/known_hosts"
 #host = "laptop"
 #fallback = "shutdown"
 #shutdown_timeout = "5m"
+
+# Reminders mailed by dioskuri-remind.timer: yearly on month/day, or monthly
+# on day (1-28) without month. Sent once per occurrence; if the server is off
+# that day, within the following 7 days.
+#[[reminder]]
+#name = "google-takeout"
+#month = 11
+#day = 1
+#subject = "Recreate the Google Takeout schedule"
+#body = """
+#Scheduled Google Takeout exports stop after 12 months.
+#Create a new schedule at https://takeout.google.com.
+#"""

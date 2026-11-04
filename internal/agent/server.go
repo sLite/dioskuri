@@ -220,7 +220,7 @@ func (s *Server) remind(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, "remind", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"sent": sent})
+	writeJSON(w, http.StatusOK, map[string]int{"sent": sent})
 }
 
 func (s *Server) runs(w http.ResponseWriter, r *http.Request) {
