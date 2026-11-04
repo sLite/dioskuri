@@ -223,8 +223,11 @@ func TestExportDir(t *testing.T) {
 	for in, want := range map[string]string{
 		"takeout-20261101T120000Z-001.zip":    "takeout-20261101T120000Z",
 		"sub/takeout-20261101T120000Z-12.TGZ": "takeout-20261101T120000Z",
-		"photos.tar.gz":                       "photos",
-		"2026.zip":                            "2026",
+		// Product groups, as in real exports from 2026-11-04.
+		"takeout-20261104T132533Z-1-001.tgz": "takeout-20261104T132533Z",
+		"takeout-20261104T132533Z-3-002.tgz": "takeout-20261104T132533Z",
+		"photos.tar.gz":                      "photos",
+		"2026.zip":                           "2026",
 	} {
 		if got := exportDir(in); got != want {
 			t.Errorf("exportDir(%q) = %q, want %q", in, got, want)

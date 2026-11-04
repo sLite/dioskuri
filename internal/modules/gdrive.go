@@ -139,11 +139,15 @@ func (g *GDrive) extract(ctx context.Context, env *Env, archives []rclone.Entry)
 	return nil
 }
 
-var partSuffixRe = regexp.MustCompile(`-[0-9]+$`)
+// Google names parts "-<part>" or, when it splits an export into product
+// groups, "-<group>-<part>".
+var partSuffixRe = regexp.MustCompile(`(-[0-9]+)+$`)
 
 // exportDir names the directory of an archive: its base name without the
-// extension and the part number, so "takeout-20261101T120000Z-001.zip" and
-// "-002.zip" share "takeout-20261101T120000Z".
+// extension and the group and part numbers, so
+// "takeout-20261101T120000Z-001.zip" and "-3-002.zip" share
+// "takeout-20261101T120000Z". Extraction never overwrites, so groups with
+// overlapping paths would fail the module instead of mixing.
 func exportDir(name string) string {
 	base := path.Base(name)
 	lower := strings.ToLower(base)

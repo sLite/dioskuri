@@ -220,8 +220,11 @@ are stored as rclone exports them (`.docx`, `.xlsx`, …).
 
 With `takeout_folder = true`, each archive is unpacked into
 `/var/lib/dioskuri/stage/<module>/<export>/`, where `<export>` is the file name
-without the part number (`takeout-20261101T120000Z-001.zip` →
-`takeout-20261101T120000Z`), so the parts of one export form one tree. Every
+without the group and part numbers (`takeout-20261101T120000Z-001.zip` and
+`takeout-20261101T120000Z-3-002.zip` → `takeout-20261101T120000Z`; Google
+splits an export into product groups such as mail and Drive), so all archives
+of one export form one tree. Files are never overwritten: a path in two
+archives fails the module. Every
 Takeout is a full export; extracted, restic stores only what changed since the
 last one. The stage needs the uncompressed size of one module's export and is
 emptied after the module. Extraction verifies the archives' checksums; a

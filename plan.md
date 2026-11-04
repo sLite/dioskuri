@@ -378,6 +378,11 @@ Checks: `make check` (`go vet` and `go test -race`) in `backup/`.
   `server`, `coolify`, and `dioskuri` as new `localhost` series. Without the
   setting the host name is now read at each run start and `localhost` refuses
   the run.
+- 0.5.2 (2026-11-04): the first real exports split into product groups
+  (`takeout-<time>-1-001.tgz` calendar, contacts, Keep; `-2-` Drive; `-3-`
+  mail; `-001.tgz` the archive index), which `exportDir` put in four
+  directories. All trailing number groups are now stripped, so one export is
+  one tree.
 - Not yet verified on the server: rclone from the Leap repositories
   (version, `mount --daemon` with fuse3), reading zip archives over the
   uncached mount, restic's handling of relative paths under

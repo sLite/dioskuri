@@ -1,5 +1,5 @@
 Name:           dioskuri
-Version:        0.5.1
+Version:        0.5.2
 Release:        1
 Summary:        Rotating two-disk backups with restic and a web UI
 License:        LicenseRef-Private
@@ -88,6 +88,11 @@ EOF
 %{_prefix}/lib/firewalld/services/dioskuri.xml
 
 %changelog
+* Wed Nov 04 2026 Daniel Selinger <d.selinger@sourcy.io> - 0.5.2-1
+- gdrive: all archives of one Takeout export are extracted into one
+  directory, including product groups named -<group>-<part>, which were
+  split into one directory per group
+
 * Wed Nov 04 2026 Daniel Selinger <d.selinger@sourcy.io> - 0.5.1-1
 - New [server] host: snapshot host for local modules and the run record.
   Without it, the host name is read at the start of each run instead of at
