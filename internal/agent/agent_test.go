@@ -105,6 +105,7 @@ func newHarness(t *testing.T, mods ...*fakeModule) *harness {
 	cfg.Web.BaseURL = "http://dioskuri"
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	a := New(cfg, store, h.runner, log, dirs)
+	a.hostname = func() (string, error) { return "server.local.slite.org", nil }
 	a.listDevices = func(context.Context) ([]disks.Device, error) {
 		return []disks.Device{{Name: "sda", Path: "/dev/sda", Type: "disk", Model: "ST3000",
 			Children: []disks.Device{{Name: "sda1", Path: "/dev/sda1", Type: "part", UUID: "uuid-c"}}}}, nil
@@ -386,6 +387,62 @@ func TestStartRunRequiresMountedDisk(t *testing.T) {
 	var ue *UserError
 	if !errors.As(err, &ue) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// recordHost returns the --host of the run record backup (name=dioskuri).
+func (h *harness) recordHost(t *testing.T) string {
+	t.Helper()
+	for _, c := range h.runner.Calls {
+		if c.Path == "/usr/bin/restic" && slices.Contains(c.Args, "backup") && slices.Contains(c.Args, "name=dioskuri") {
+			return c.Args[slices.Index(c.Args, "--host")+1]
+		}
+	}
+	t.Fatal("no run record backup")
+	return ""
+}
+
+func TestSnapshotHostIsShortHostNameAtRunStart(t *testing.T) {
+	h := newHarness(t, &fakeModule{name: "a"})
+	h.mount(t)
+	h.runAndWait(t)
+	if got := h.recordHost(t); got != "server" {
+		t.Fatalf("host = %q, want server", got)
+	}
+}
+
+func TestConfiguredSnapshotHostOverridesHostName(t *testing.T) {
+	h := newHarness(t, &fakeModule{name: "a"})
+	h.agent.cfg.Server.Host = "nas-server"
+	h.agent.hostname = func() (string, error) { return "localhost", nil }
+	h.mount(t)
+	h.runAndWait(t)
+	if got := h.recordHost(t); got != "nas-server" {
+		t.Fatalf("host = %q, want nas-server", got)
+	}
+}
+
+func TestPlaceholderHostNameRefusesRun(t *testing.T) {
+	for _, name := range []string{"localhost", "localhost.localdomain", ""} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, &fakeModule{name: "a"})
+			h.agent.hostname = func() (string, error) { return name, nil }
+			h.mount(t)
+			_, err := h.agent.StartRun(context.Background(), nil)
+			var ue *UserError
+			if !errors.As(err, &ue) || !strings.Contains(ue.Msg, "[server] host") {
+				t.Fatalf("err = %v", err)
+			}
+			if h.mods[0].prepared {
+				t.Fatal("module ran")
+			}
+			if runs, _ := h.store.Runs(context.Background(), 10); len(runs) != 0 {
+				t.Fatalf("runs = %v", runs)
+			}
+			if s, _ := h.agent.Status(context.Background()); s.State != api.Mounted {
+				t.Fatalf("state = %s, want mounted", s.State)
+			}
+		})
 	}
 }
 

@@ -7,6 +7,9 @@ import (
 )
 
 const valid = `
+[server]
+host = "server"
+
 [web]
 listen = "192.168.1.12:8460"
 base_url = "http://server.local.slite.org:8460"
@@ -77,6 +80,9 @@ func TestParseValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if c.Server.Host != "server" {
+		t.Errorf("server host = %q", c.Server.Host)
+	}
 	if got := c.Files[0].Transport(); got != Local {
 		t.Errorf("server transport = %s", got)
 	}
@@ -128,6 +134,12 @@ host = "h"
 smb = "//h/s"
 creds = "/c"
 paths = ["/etc"]`,
+		"server: host \"localhost\"": `
+[server]
+host = "localhost"`,
+		"server: host \"Server.local\"": `
+[server]
+host = "Server.local"`,
 		"unknown host": `
 [[files]]
 name = "a"

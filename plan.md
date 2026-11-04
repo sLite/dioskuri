@@ -371,6 +371,13 @@ Checks: `make check` (`go vet` and `go test -race`) in `backup/`.
   archives permanently (not trashed: a Drive Takeout includes the trash and
   would contain the previous export), only after a complete snapshot; other folders are
   backed up as they are; `backedUp` in module cleanup is now false for incomplete snapshots.
+- 0.5.1 (2026-11-04): `[server] host` sets the snapshot host for local
+  modules and the run record. The agent read `os.Hostname()` once at start;
+  the server has no static host name, so an agent started at boot got
+  `localhost` before NetworkManager set the name, and run 4 on `pollux` wrote
+  `server`, `coolify`, and `dioskuri` as new `localhost` series. Without the
+  setting the host name is now read at each run start and `localhost` refuses
+  the run.
 - Not yet verified on the server: rclone from the Leap repositories
   (version, `mount --daemon` with fuse3), reading zip archives over the
   uncached mount, restic's handling of relative paths under

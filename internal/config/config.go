@@ -13,6 +13,7 @@ import (
 
 // Config is the whole configuration file.
 type Config struct {
+	Server        Server          `toml:"server"`
 	Web           Web             `toml:"web"`
 	Mail          Mail            `toml:"mail"`
 	Schedule      Schedule        `toml:"schedule"`
@@ -26,6 +27,14 @@ type Config struct {
 	UniFi         []UniFi         `toml:"unifi"`
 	GDrives       []GDrive        `toml:"gdrive"`
 	Reminders     []Reminder      `toml:"reminder"`
+}
+
+// Server describes the machine Dioskuri runs on.
+type Server struct {
+	// Host is the snapshot host for data from the server itself. Without it
+	// the agent uses the system host name at the start of each run, which can
+	// still be "localhost" early after boot.
+	Host string `toml:"host"`
 }
 
 type Web struct {
@@ -359,6 +368,9 @@ var (
 // Validate checks the configuration for errors.
 func (c *Config) Validate() error {
 	var errs []error
+	if h := c.Server.Host; h != "" && (!nameRe.MatchString(h) || h == "localhost") {
+		errs = append(errs, fmt.Errorf("server: host %q must be lowercase letters, digits, and dashes, and not localhost", h))
+	}
 	// Capped at 28 so every month has the day.
 	if c.Schedule.DueDay < 1 || c.Schedule.DueDay > 28 {
 		errs = append(errs, errors.New("schedule: due_day must be between 1 and 28"))

@@ -3,6 +3,12 @@
 # Changes made while a backup runs take effect after the restart, which
 # cancels that run.
 
+[server]
+# Snapshot host for local modules and the run record. Without it the system
+# host name (without domain) at the start of each run is used; runs are
+# refused while that is "localhost".
+host = "server"
+
 [web]
 # Plain HTTP without login. Limit access with firewalld.
 listen = ":8460"

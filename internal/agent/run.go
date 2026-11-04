@@ -32,6 +32,10 @@ func (a *Agent) StartRun(ctx context.Context, selected []string) (int64, error) 
 	if len(mods) == 0 {
 		return 0, userErr("no modules configured")
 	}
+	host, err := a.snapshotHost()
+	if err != nil {
+		return 0, err
+	}
 	if err := a.prepareDirs(); err != nil {
 		return 0, err
 	}
@@ -65,12 +69,12 @@ func (a *Agent) StartRun(ctx context.Context, selected []string) (int64, error) 
 	done := a.done
 	a.mu.Unlock()
 	a.setState(api.Running)
-	a.log.Info("backup run started", "run", id, "disk", disk.Name, "modules", strings.Join(names, ","))
+	a.log.Info("backup run started", "run", id, "disk", disk.Name, "modules", strings.Join(names, ","), "host", host)
 
 	go func() {
 		defer close(done)
 		defer cancel()
-		a.execute(runCtx, history.Run{ID: id, Disk: disk.Name, StartedAt: started, Modules: names}, mods, a.repo(password, disk.Name, id))
+		a.execute(runCtx, history.Run{ID: id, Disk: disk.Name, StartedAt: started, Modules: names}, mods, a.repo(password, disk.Name, id), host)
 	}()
 	return id, nil
 }
@@ -102,7 +106,9 @@ func (a *Agent) setStep(name, state string) {
 	a.hub.Publish(Event{Kind: "steps", Data: string(data)})
 }
 
-func (a *Agent) execute(ctx context.Context, run history.Run, mods []modules.Module, repo *restic.Repo) {
+// execute runs the modules and maintenance; host is the snapshot host for
+// data from the server itself.
+func (a *Agent) execute(ctx context.Context, run history.Run, mods []modules.Module, repo *restic.Repo, host string) {
 	a.logf("run %d on disk %s: %d modules", run.ID, run.Disk, len(mods))
 	var runErrs []string
 	if err := repo.Unlock(ctx); err != nil {
@@ -115,7 +121,7 @@ func (a *Agent) execute(ctx context.Context, run history.Run, mods []modules.Mod
 			break
 		}
 		a.setCurrent(m.Name())
-		res := a.runModule(ctx, run.ID, m, repo)
+		res := a.runModule(ctx, run.ID, m, repo, host)
 		a.setStep(m.Name(), string(res.Status))
 		run.BytesAdded += res.BytesAdded
 		anyFailed = anyFailed || res.Status == history.Failed || res.Status == history.Cancelled
@@ -184,13 +190,13 @@ func (a *Agent) execute(ctx context.Context, run history.Run, mods []modules.Mod
 		run.Status = history.OK
 	}
 	run.Error = strings.Join(runErrs, "; ")
-	a.finish(run, repo)
+	a.finish(run, repo, host)
 }
 
 // finish records the run, stores the report in the repository, unmounts the
 // disk, and mails the report. It uses a fresh context so it also runs after
 // cancellation.
-func (a *Agent) finish(run history.Run, repo *restic.Repo) {
+func (a *Agent) finish(run history.Run, repo *restic.Repo, host string) {
 	ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
 	defer cancel()
 	run.FinishedAt = a.now()
@@ -206,7 +212,7 @@ func (a *Agent) finish(run history.Run, repo *restic.Repo) {
 	due := a.nextDue(ctx)
 	text := report.Run(full, space, due, a.cfg.Web.BaseURL)
 	text += "\nLog:\n" + strings.Join(a.hub.Lines(), "\n") + "\n"
-	if err := a.storeRunRecord(ctx, repo, text); err != nil {
+	if err := a.storeRunRecord(ctx, repo, text, host); err != nil {
 		a.logf("storing report and history in repository failed: %v", err)
 	}
 
@@ -248,7 +254,7 @@ const (
 // storeRunRecord stores this run's report and a consistent copy of the
 // history database, including this run, as one snapshot, so the rotation
 // history survives losing the server.
-func (a *Agent) storeRunRecord(ctx context.Context, repo *restic.Repo, reportText string) error {
+func (a *Agent) storeRunRecord(ctx context.Context, repo *restic.Repo, reportText, host string) error {
 	dir := filepath.Join(a.dirs.StageDir, "dioskuri")
 	if err := os.RemoveAll(dir); err != nil {
 		return err
@@ -264,7 +270,7 @@ func (a *Agent) storeRunRecord(ctx context.Context, repo *restic.Repo, reportTex
 		return err
 	}
 	_, err := repo.Backup(ctx, restic.BackupOptions{
-		Host:  a.localHost,
+		Host:  host,
 		Tags:  []string{"module=dioskuri", "name=dioskuri"},
 		Paths: []string{dir},
 	}, nil)
@@ -283,14 +289,14 @@ func (a *Agent) nextDue(ctx context.Context) schedule.Due {
 	return schedule.Next(enrolled, last, a.cfg.Schedule.DueDay)
 }
 
-func (a *Agent) runModule(ctx context.Context, runID int64, m modules.Module, repo *restic.Repo) history.ModuleResult {
+func (a *Agent) runModule(ctx context.Context, runID int64, m modules.Module, repo *restic.Repo, host string) history.ModuleResult {
 	res := history.ModuleResult{Module: m.Name(), Type: m.Type(), StartedAt: a.now()}
 	a.logf("%s: starting (%s)", m.Name(), m.Type())
 	env := &modules.Env{
 		Runner:    a.runner,
 		Log:       a.log.With("module", m.Name()),
 		RunID:     runID,
-		LocalHost: a.localHost,
+		LocalHost: host,
 		Identity:  a.identity(),
 		SourceDir: a.dirs.SourceDir,
 		StageDir:  a.dirs.StageDir,

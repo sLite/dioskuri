@@ -50,9 +50,13 @@ headers; that is not authentication.
 All modules write into one restic repository per disk, each into its own
 snapshot series, deduplicated against each other. A snapshot is identified by:
 
-- **host**: the machine the data comes from. The server's short host name
-  (`server`) for local modules, the `[[host]]` name for remote ones, the share's
-  server for SMB, and the first label of the console's host name for UniFi.
+- **host**: the machine the data comes from. For local modules and the run
+  record, `[server] host`, or without it the server's short host name at the
+  start of the run; the `[[host]]` name for remote ones, the share's server for
+  SMB, and the first label of the console's host name for UniFi. Set
+  `[server] host`: without a static host name, the system name can be
+  `localhost` early after boot, which would start a separate series for every
+  local module. A run is refused while the host name is `localhost`.
 - **tags**: `module=<type>` and `name=<module name>`, for example
   `module=libvirt_vm`, `name=win11`. The run record (report and history database) uses
   `module=dioskuri`, `name=dioskuri`.

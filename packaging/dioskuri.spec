@@ -1,5 +1,5 @@
 Name:           dioskuri
-Version:        0.4.2
+Version:        0.5.1
 Release:        1
 Summary:        Rotating two-disk backups with restic and a web UI
 License:        LicenseRef-Private
@@ -88,6 +88,25 @@ EOF
 %{_prefix}/lib/firewalld/services/dioskuri.xml
 
 %changelog
+* Wed Nov 04 2026 Daniel Selinger <d.selinger@sourcy.io> - 0.5.1-1
+- New [server] host: snapshot host for local modules and the run record.
+  Without it, the host name is read at the start of each run instead of at
+  agent start, and a run is refused while it is "localhost" (as early after
+  boot without a static host name), which started separate snapshot series
+
+* Wed Nov 04 2026 Daniel Selinger <d.selinger@sourcy.io> - 0.5.0-1
+- Schedule: backups are due on [schedule] due_day (default the 15th) of the
+  month after the last successful run, so a late backup no longer shifts
+  later reminders. Replaces interval_days; incompatible with 0.4 configs.
+- New [[reminder]] entries, yearly or monthly, mailed by the daily remind
+  timer once per occurrence with a 7-day catch-up
+- New gdrive module: a Google Drive folder through a read-only rclone mount;
+  with takeout_folder, Google Takeout archives are extracted, backed up, and
+  deleted permanently from Drive after a complete snapshot
+- restic exit 3 (unreadable items) counts as an incomplete snapshot, so module
+  cleanup never deletes source data after one
+- Recommends rclone
+
 * Tue Nov 03 2026 Daniel Selinger <d.selinger@sourcy.io> - 0.4.2-1
 - Run page: the restic calls table drops the output column; the call page
   links the raw summary, stdout, and stderr

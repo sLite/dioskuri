@@ -59,8 +59,8 @@ type Agent struct {
 	// buildModules is replaceable in tests.
 	buildModules func(cfg *config.Config, selected []string) ([]modules.Module, error)
 
-	// localHost is the snapshot host for data from the server itself.
-	localHost string
+	// hostname returns the system host name; replaced in tests.
+	hostname func() (string, error)
 
 	mu      sync.Mutex
 	state   api.State
@@ -88,19 +88,30 @@ func New(cfg *config.Config, store *history.Store, runner execx.Runner, log *slo
 		space:        disks.Space,
 		buildModules: modules.Build,
 		state:        api.Idle,
-		localHost:    shortHostname(),
+		hostname:     os.Hostname,
 	}
 	a.listDevices = func(ctx context.Context) ([]disks.Device, error) { return disks.List(ctx, runner) }
 	return a
 }
 
-// shortHostname is the server's host name without domain.
-func shortHostname() string {
-	h, err := os.Hostname()
-	if err != nil || h == "" {
-		return "server"
+// snapshotHost is the snapshot host for data from the server itself: the
+// configured [server] host, or the system host name without domain. Snapshot
+// series are grouped by host, so a placeholder name such as "localhost"
+// (before the real name is set at boot) is refused instead of starting a new
+// series.
+func (a *Agent) snapshotHost() (string, error) {
+	if a.cfg.Server.Host != "" {
+		return a.cfg.Server.Host, nil
 	}
-	return strings.SplitN(h, ".", 2)[0]
+	h, err := a.hostname()
+	if err != nil {
+		return "", fmt.Errorf("reading the host name: %w", err)
+	}
+	short := strings.SplitN(h, ".", 2)[0]
+	if short == "" || short == "localhost" {
+		return "", userErr("the server's host name is %q; set [server] host in the config", h)
+	}
+	return short, nil
 }
 
 // Hub returns the event hub for streaming.
