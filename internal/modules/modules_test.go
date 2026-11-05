@@ -359,6 +359,11 @@ func TestBuildSelection(t *testing.T) {
 	if _, err := Build(cfg, []string{"zzz"}); err == nil {
 		t.Error("unknown module accepted")
 	}
+	// Modules of types after the last selected one must stay excluded.
+	mods, err = Build(cfg, []string{"a"})
+	if err != nil || len(mods) != 1 || mods[0].Name() != "a" {
+		t.Fatalf("mods = %v, %v", mods, err)
+	}
 	all, _ := Build(cfg, nil)
 	if len(all) != 3 {
 		t.Errorf("all = %d", len(all))

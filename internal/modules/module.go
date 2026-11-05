@@ -68,6 +68,16 @@ func Build(cfg *config.Config, selected []string) ([]Module, error) {
 	for _, n := range selected {
 		want[n] = true
 	}
+	// Matched names are deleted from want to find unknown ones, so "all" must
+	// be decided up front rather than from an emptied want.
+	all := len(selected) == 0
+	pick := func(name string) bool {
+		if all || want[name] {
+			delete(want, name)
+			return true
+		}
+		return false
+	}
 	// Validation guarantees that referenced hosts exist.
 	lookup := func(name string) *config.Host {
 		if name == "" {
@@ -78,33 +88,28 @@ func Build(cfg *config.Config, selected []string) ([]Module, error) {
 	}
 	var mods []Module
 	for _, f := range cfg.Files {
-		if len(want) == 0 || want[f.Name] {
+		if pick(f.Name) {
 			mods = append(mods, &Files{cfg: f, remote: lookup(f.Host)})
-			delete(want, f.Name)
 		}
 	}
 	for _, v := range cfg.LibvirtVMs {
-		if len(want) == 0 || want[v.Name] {
+		if pick(v.Name) {
 			mods = append(mods, &LibvirtVM{cfg: v, remote: lookup(v.Host)})
-			delete(want, v.Name)
 		}
 	}
 	for _, h := range cfg.HomeAssistant {
-		if len(want) == 0 || want[h.Name] {
+		if pick(h.Name) {
 			mods = append(mods, &HomeAssistant{cfg: h, remote: *lookup(h.Host)})
-			delete(want, h.Name)
 		}
 	}
 	for _, u := range cfg.UniFi {
-		if len(want) == 0 || want[u.Name] {
+		if pick(u.Name) {
 			mods = append(mods, &UniFi{cfg: u})
-			delete(want, u.Name)
 		}
 	}
 	for _, g := range cfg.GDrives {
-		if len(want) == 0 || want[g.Name] {
+		if pick(g.Name) {
 			mods = append(mods, &GDrive{cfg: g, rcloneConfig: paths.RcloneConfig})
-			delete(want, g.Name)
 		}
 	}
 	if len(want) > 0 {
