@@ -1,5 +1,5 @@
 Name:           dioskuri
-Version:        0.5.2
+Version:        0.5.4
 Release:        1
 Summary:        Rotating two-disk backups with restic and a web UI
 License:        LicenseRef-Private
@@ -88,6 +88,16 @@ EOF
 %{_prefix}/lib/firewalld/services/dioskuri.xml
 
 %changelog
+* Sun Nov 29 2026 Daniel Selinger <d.selinger@sourcy.io> - 0.5.4-1
+- unifi: verify the console's certificate against the system's trusted CAs
+  and the host name instead of pinning its public key; remove
+  public_key_sha256 from the config (now rejected as an unknown key)
+
+* Sun Nov 29 2026 Daniel Selinger <d.selinger@sourcy.io> - 0.5.3-1
+- Selecting modules for a run no longer adds every module of a type after
+  the last selected one
+- make publish uploads the RPM to the Gitea RPM registry
+
 * Wed Nov 04 2026 Daniel Selinger <d.selinger@sourcy.io> - 0.5.2-1
 - gdrive: all archives of one Takeout export are extracted into one
   directory, including product groups named -<group>-<part>, which were

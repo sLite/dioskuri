@@ -93,11 +93,10 @@ The `unifi` module logs in as a local UniFi user (Network app *Full
 Management*, local access only; the full UniFi OS system backup would need a
 Super Admin and is not used), creates the backup with
 `POST /proxy/network/api/s/<site>/cmd/backup`, downloads it, and logs out. The
-console's certificate is self-signed, so the module pins its public key
-(`public_key_sha256`). If the key changes, for example when the certificate is
-renewed with a new key, the module fails and reports the new value; check it on
-the console before updating the config:
-`openssl s_client -connect <host>:443 </dev/null | openssl x509 -pubkey -noout | openssl pkey -pubin -outform der | sha256sum`.
+console's certificate is verified like any HTTPS certificate: it must chain to
+a CA the system trusts and match the host name in `url`. The console uses a
+Let's Encrypt certificate that UniFi OS renews itself; a self-signed
+certificate is rejected before the credentials are sent.
 
 The `homeassistant` module connects to its host as the add-on's user and runs
 `ha` and `cat` there. Its
@@ -121,7 +120,14 @@ Requires Go ≥ 1.26 and `rpmbuild`. All caches and build trees stay in `build/`
 ```sh
 make check   # go vet and go test -race
 make rpm     # build/rpmbuild/RPMS/x86_64/dioskuri-<version>.x86_64.rpm
+make publish # build, then upload to the Gitea RPM registry of the infra organization
 ```
+
+`make publish` needs `GITEA_PACKAGES_TOKEN`, a Gitea token with
+*package: write*, from the environment (for example a CI secret) or from a
+git-ignored `.env` file (`install -m 600 .env.example .env`, then fill it in).
+`.env` is never packaged. The registry rejects an existing version, so raise
+`Version` or `Release` in the spec first.
 
 The RPM depends on `restic`, `sshfs`, `cifs-utils`, `openssh-clients`,
 `e2fsprogs`, `util-linux`, and `/usr/sbin/sendmail`. It creates the `dioskuri`
@@ -130,6 +136,10 @@ service `dioskuri` (TCP 8460). Upgrades restart the web UI but not the agent, so
 a running backup is not cancelled.
 
 ## Install and enroll
+
+Hosts with the zypper repository `infra` (Gitea's RPM registry, see `make
+publish` above) install and update with `zypper install --from infra dioskuri`
+instead of a local RPM file.
 
 ```sh
 zypper install ./dioskuri-<version>.x86_64.rpm

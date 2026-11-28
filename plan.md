@@ -383,6 +383,15 @@ Checks: `make check` (`go vet` and `go test -race`) in `backup/`.
   mail; `-001.tgz` the archive index), which `exportDir` put in four
   directories. All trailing number groups are now stripped, so one export is
   one tree.
+- 0.5.3 (2026-11-29): a run with selected modules also ran every module of a
+  type after the last selected one, because the emptied selection counted as
+  "all"; "all" is now decided up front. `make publish` uploads the RPM to the
+  Gitea RPM registry.
+- 0.5.4 (2026-11-29): the UniFi console now has a Let's Encrypt certificate,
+  so the `unifi` module verifies it normally (trusted chain and host name)
+  instead of pinning its public key; `public_key_sha256` is removed and
+  rejected as an unknown key. The pin had broken when the console renewed its
+  self-signed certificate with a new key.
 - Not yet verified on the server: rclone from the Leap repositories
   (version, `mount --daemon` with fuse3), reading zip archives over the
   uncached mount, restic's handling of relative paths under

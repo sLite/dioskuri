@@ -3,9 +3,8 @@ package modules
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"crypto/tls"
-	"encoding/hex"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,36 +28,24 @@ const unifiFile = "unifi.unf"
 
 // UniFi downloads the UniFi Network app backup through the console's API.
 type UniFi struct {
-	cfg    config.UniFi
-	client *http.Client
-	token  string
-	csrf   string
-	stage  string
+	cfg config.UniFi
+	// rootCAs is nil in production, which uses the system's trusted CAs.
+	rootCAs *x509.CertPool
+	client  *http.Client
+	token   string
+	csrf    string
+	stage   string
 }
 
 func (u *UniFi) Name() string { return u.cfg.Name }
 func (u *UniFi) Type() string { return "unifi" }
 
-// newClient pins the console's public key; its certificate is self-signed.
+// newClient verifies the console's certificate like any HTTPS client: a
+// trusted chain and the host name of url.
 func (u *UniFi) newClient() *http.Client {
-	pin := u.cfg.Pin()
-	tlsCfg := &tls.Config{
-		// Chain and host name are not checked; the pinned key replaces both.
-		InsecureSkipVerify: true,
-		VerifyConnection: func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return errors.New("no certificate")
-			}
-			sum := sha256.Sum256(cs.PeerCertificates[0].RawSubjectPublicKeyInfo)
-			if got := hex.EncodeToString(sum[:]); got != pin {
-				return fmt.Errorf("certificate public key changed: got %s, pinned %s; check the console and update public_key_sha256", got, pin)
-			}
-			return nil
-		},
-	}
 	return &http.Client{
 		Timeout:   15 * time.Minute,
-		Transport: &http.Transport{TLSClientConfig: tlsCfg},
+		Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: u.rootCAs, MinVersion: tls.VersionTLS12}},
 		// The API answers directly; a redirect would mean a changed setup.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}

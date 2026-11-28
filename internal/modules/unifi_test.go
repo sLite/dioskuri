@@ -2,8 +2,7 @@ package modules
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
+	"crypto/x509"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -77,12 +76,13 @@ func newUniFi(t *testing.T, fc *fakeConsole) (*UniFi, *Env) {
 	t.Helper()
 	srv := httptest.NewTLSServer(fc.handler(t))
 	t.Cleanup(srv.Close)
-	sum := sha256.Sum256(srv.Certificate().RawSubjectPublicKeyInfo)
+	// The test server's self-signed certificate stands in for a trusted CA.
+	roots := x509.NewCertPool()
+	roots.AddCert(srv.Certificate())
 	creds := filepath.Join(t.TempDir(), "unifi")
 	os.WriteFile(creds, []byte("# UniFi\nusername=dioskuri\npassword=s3cret\n"), 0o600)
 	env, _ := testEnv(t, &execx.Fake{})
-	u := &UniFi{cfg: config.UniFi{Name: "unifi", URL: srv.URL, Creds: creds,
-		PublicKeySHA256: hex.EncodeToString(sum[:]), Site: "default"}}
+	u := &UniFi{cfg: config.UniFi{Name: "unifi", URL: srv.URL, Creds: creds, Site: "default"}, rootCAs: roots}
 	return u, env
 }
 
@@ -113,12 +113,30 @@ func TestUniFiDownloadsBackup(t *testing.T) {
 	}
 }
 
-func TestUniFiRejectsChangedKey(t *testing.T) {
-	u, env := newUniFi(t, &fakeConsole{backupURL: "/dl/backup/10.6.109.unf"})
-	u.cfg.PublicKeySHA256 = strings.Repeat("0", 64)
+func TestUniFiRejectsUntrustedCertificate(t *testing.T) {
+	fc := &fakeConsole{backupURL: "/dl/backup/10.6.109.unf"}
+	u, env := newUniFi(t, fc)
+	u.rootCAs = x509.NewCertPool() // trusts nothing, like a self-signed console
 	_, err := u.Prepare(context.Background(), env)
-	if err == nil || !strings.Contains(err.Error(), "certificate public key changed") {
+	if err == nil || !strings.Contains(err.Error(), "certificate") {
 		t.Fatalf("err = %v", err)
+	}
+	if len(fc.passwords) != 0 {
+		t.Error("credentials sent to an untrusted console")
+	}
+}
+
+func TestUniFiRejectsWrongHostName(t *testing.T) {
+	fc := &fakeConsole{backupURL: "/dl/backup/10.6.109.unf"}
+	u, env := newUniFi(t, fc)
+	// The test certificate covers 127.0.0.1 and example.com, not localhost.
+	u.cfg.URL = strings.Replace(u.cfg.URL, "127.0.0.1", "localhost", 1)
+	_, err := u.Prepare(context.Background(), env)
+	if err == nil || !strings.Contains(err.Error(), "certificate") {
+		t.Fatalf("err = %v", err)
+	}
+	if len(fc.passwords) != 0 {
+		t.Error("credentials sent to a console with a mismatched certificate")
 	}
 }
 

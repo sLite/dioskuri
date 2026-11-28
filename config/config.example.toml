@@ -90,13 +90,12 @@ known_hosts = "/etc/dioskuri/creds/known_hosts"
 #host = "homeassistant"
 
 # UniFi Network app backup through the console's HTTPS API. creds holds
-# "username=" and "password=" lines, mode 0600. public_key_sha256 pins the console's self-signed
-# certificate key (sha256 of the DER public key, colons optional).
+# "username=" and "password=" lines, mode 0600. The console's certificate
+# must be trusted by the system and match the host name in url.
 #[[unifi]]
 #name = "unifi"
 #url = "https://unifi.local.slite.org"
 #creds = "/etc/dioskuri/creds/unifi"
-#public_key_sha256 = "90a0b26de3dd5e902caa5b6755d2a87c4de6b5dd2a88e8a361b9583af174f5c5"
 #site = "default"
 
 # A libvirt VM on the server.

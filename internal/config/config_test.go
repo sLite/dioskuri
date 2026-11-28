@@ -51,7 +51,6 @@ host = "ha"
 name = "unifi"
 url = "https://unifi.local.slite.org"
 creds = "/etc/dioskuri/creds/unifi"
-public_key_sha256 = "90:a0:b2:6d:e3:dd:5e:90:2c:aa:5b:67:55:d2:a8:7c:4d:e6:b5:dd:2a:88:e8:a3:61:b9:58:3a:f1:74:f5:c5"
 
 [[libvirt_vm]]
 name = "coolify"
@@ -108,8 +107,8 @@ func TestParseValid(t *testing.T) {
 	if laptop, _ := c.HostByName("laptop"); laptop.Virsh != "/usr/bin/sudo -n /usr/bin/virsh" {
 		t.Errorf("explicit virsh lost: %+v", laptop)
 	}
-	if c.UniFi[0].Site != "default" || c.UniFi[0].Pin() != "90a0b26de3dd5e902caa5b6755d2a87c4de6b5dd2a88e8a361b9583af174f5c5" {
-		t.Errorf("unifi: %+v pin %s", c.UniFi[0], c.UniFi[0].Pin())
+	if c.UniFi[0].Site != "default" || c.UniFi[0].URL != "https://unifi.local.slite.org" {
+		t.Errorf("unifi: %+v", c.UniFi[0])
 	}
 	if len(c.Modules()) != 8 {
 		t.Errorf("modules = %v", c.Modules())
@@ -197,18 +196,17 @@ sftp_server = "sudo sftp-server"`,
 name = "h"
 ssh = "u@h"
 sftp_server = "/usr/bin/sudo -n /x,y"`,
-		"public_key_sha256 must be 64 hex digits": `
+		"unknown keys: [unifi.public_key_sha256]": `
 [[unifi]]
 name = "u"
 url = "https://unifi"
 creds = "/p"
-public_key_sha256 = "abc"`,
+public_key_sha256 = "90a0b26de3dd5e902caa5b6755d2a87c4de6b5dd2a88e8a361b9583af174f5c5"`,
 		"url must be https://host": `
 [[unifi]]
 name = "u"
 url = "http://unifi/x"
-creds = "/p"
-public_key_sha256 = "90a0b26de3dd5e902caa5b6755d2a87c4de6b5dd2a88e8a361b9583af174f5c5"`,
+creds = "/p"`,
 		"name": `
 [[files]]
 name = "Bad Name"

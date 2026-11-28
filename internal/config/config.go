@@ -185,23 +185,15 @@ type HomeAssistant struct {
 }
 
 // UniFi downloads the UniFi Network app backup (.unf) through the console's
-// HTTPS API. The console has a self-signed certificate, so its public key is
-// pinned instead.
+// HTTPS API. The console's certificate must be trusted by the system and
+// match the host name in URL.
 type UniFi struct {
 	Name string `toml:"name"`
 	URL  string `toml:"url"`
 	// Creds is a root-only file with "username=" and "password=" lines, the
 	// same format as SMB credentials.
 	Creds string `toml:"creds"`
-	// PublicKeySHA256 is the hex SHA-256 of the certificate's public key
-	// (SubjectPublicKeyInfo); colons are ignored.
-	PublicKeySHA256 string `toml:"public_key_sha256"`
-	Site            string `toml:"site"`
-}
-
-// Pin returns the normalized public key pin.
-func (u UniFi) Pin() string {
-	return strings.ToLower(strings.ReplaceAll(u.PublicKeySHA256, ":", ""))
+	Site  string `toml:"site"`
 }
 
 // HostByName returns the host with the given name.
@@ -496,7 +488,6 @@ func validateReminderDate(month, day int) error {
 
 var (
 	httpsRe = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(:[0-9]+)?$`)
-	pinRe   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	siteRe  = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 )
 
@@ -507,9 +498,6 @@ func validateUniFi(u UniFi) []error {
 	}
 	if !strings.HasPrefix(u.Creds, "/") {
 		errs = append(errs, fmt.Errorf("unifi %s: creds must be an absolute path", u.Name))
-	}
-	if !pinRe.MatchString(u.Pin()) {
-		errs = append(errs, fmt.Errorf("unifi %s: public_key_sha256 must be 64 hex digits", u.Name))
 	}
 	if !siteRe.MatchString(u.Site) {
 		errs = append(errs, fmt.Errorf("unifi %s: site %q is not valid", u.Name, u.Site))
