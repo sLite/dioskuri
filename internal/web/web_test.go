@@ -17,13 +17,14 @@ import (
 )
 
 type fakeAgent struct {
-	status   api.Status
-	mounted  string
-	password string
-	started  []string
+	status    api.Status
+	statusErr error
+	mounted   string
+	password  string
+	started   []string
 }
 
-func (f *fakeAgent) Status(context.Context) (api.Status, error) { return f.status, nil }
+func (f *fakeAgent) Status(context.Context) (api.Status, error) { return f.status, f.statusErr }
 func (f *fakeAgent) Mount(_ context.Context, disk, password string) error {
 	if password != "right" {
 		return &AgentError{Status: 409, Msg: "wrong password for disk " + disk}
@@ -304,5 +305,17 @@ func TestJSONTreeRejectsNonJSON(t *testing.T) {
 	tree, ok := jsonTree(`{"a":[1,{"b":"<x>"}],"c":null}`)
 	if !ok || !strings.Contains(string(tree), "&lt;x&gt;") || !strings.Contains(string(tree), `<span class="j-count">2 items</span>`) {
 		t.Errorf("tree = %s", tree)
+	}
+}
+
+func TestHealth(t *testing.T) {
+	f := &fakeAgent{}
+	h := newTestServer(t, f)
+	if w := get(h, "/health"); w.Code != http.StatusOK || w.Body.String() != "ok\n" {
+		t.Fatalf("healthy: %d %q", w.Code, w.Body.String())
+	}
+	f.statusErr = &AgentError{Status: 500, Msg: "down"}
+	if w := get(h, "/health"); w.Code != http.StatusServiceUnavailable || strings.Contains(w.Body.String(), "down") {
+		t.Fatalf("agent down: %d %q", w.Code, w.Body.String())
 	}
 }

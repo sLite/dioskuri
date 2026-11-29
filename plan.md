@@ -392,6 +392,9 @@ Checks: `make check` (`go vet` and `go test -race`) in `backup/`.
   instead of pinning its public key; `public_key_sha256` is removed and
   rejected as an unknown key. The pin had broken when the console renewed its
   self-signed certificate with a new key.
+- 0.5.5 (2026-11-29): `GET /health` answers `ok` (503 when the agent does not
+  respond) without backup data, so a forward-auth proxy in front of the UI can
+  leave it open for monitors.
 - Not yet verified on the server: rclone from the Leap repositories
   (version, `mount --daemon` with fuse3), reading zip archives over the
   uncached mount, restic's handling of relative paths under

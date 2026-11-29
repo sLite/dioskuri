@@ -123,6 +123,7 @@ func (s *Server) Handler() http.Handler {
 	static, _ := fs.Sub(staticFS, "static")
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
 	mux.HandleFunc("GET /{$}", s.dashboard)
+	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /runs", s.runs)
 	mux.HandleFunc("GET /runs/{id}", s.run)
 	mux.HandleFunc("GET /runs/{id}/warnings/{module}", s.warnings)
@@ -212,6 +213,19 @@ type dashboardData struct {
 	Present []api.DiskStatus
 	Runs    []history.Run
 	Error   string
+}
+
+// health answers a plain "ok" when the agent responds, for monitors and a
+// forward-auth proxy that leaves this path open; it reveals no backup data.
+func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	if _, err := s.agent.Status(r.Context()); err != nil {
+		s.log.Warn("health check: agent unavailable", "err", err)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		io.WriteString(w, "agent unavailable\n")
+		return
+	}
+	io.WriteString(w, "ok\n")
 }
 
 func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {

@@ -1,5 +1,5 @@
 Name:           dioskuri
-Version:        0.5.4
+Version:        0.5.5
 Release:        1
 Summary:        Rotating two-disk backups with restic and a web UI
 License:        LicenseRef-Private
@@ -88,6 +88,10 @@ EOF
 %{_prefix}/lib/firewalld/services/dioskuri.xml
 
 %changelog
+* Sun Nov 29 2026 Daniel Selinger <d.selinger@sourcy.io> - 0.5.5-1
+- web: GET /health answers "ok" while the agent responds, for monitors and
+  forward-auth proxies that leave it open
+
 * Sun Nov 29 2026 Daniel Selinger <d.selinger@sourcy.io> - 0.5.4-1
 - unifi: verify the console's certificate against the system's trusted CAs
   and the host name instead of pinning its public key; remove

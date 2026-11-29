@@ -28,6 +28,10 @@ them up, and cleanup always runs. Then `restic forget --prune`, `restic check
 `report`), the disk is unmounted, and the report is mailed. The password is
 kept in memory only for the mount and run and passed to restic through a pipe.
 
+`GET /health` answers `ok` while the agent responds (503 otherwise) and
+reveals no backup data, so monitors can use it and a forward-auth proxy can
+leave it open.
+
 The UI is plain HTTP without login. Anyone who can reach port 8460 can start or
 cancel runs, and the password crosses the network unencrypted. Restrict the port
 with firewalld. The UI rejects cross-site form posts and unknown `Host`
